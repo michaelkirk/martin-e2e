@@ -26,7 +26,7 @@
         <option value="mvt">mvt</option>
       </select>
     </label>
-    <span>source: <code id="src"></code></span>
+    <span>style: <code id="style"></code></span>
     <span id="status">loading…</span>
     <span id="zoom">z—</span>
   </div>
@@ -36,10 +36,11 @@
     const params = new URLSearchParams(location.search);
     const base = (params.get('base') || 'http://localhost:3000').replace(/\/+$/, '');
     const encoding = params.get('encoding') || 'mlt';
+    const styleId = params.get('style') || 'planet';
     const sourceLayer = params.get('sourceLayer') || 'water';
-    const source = params.get('source') || 'planet';
+    const styleUrl = `${base}/style/${styleId}`;
 
-    document.getElementById('src').textContent = source;
+    document.getElementById('style').textContent = styleId;
     document.getElementById('encoding').value = encoding;
     document.getElementById('encoding').addEventListener('change', (e) => {
       params.set('encoding', e.target.value);
@@ -47,93 +48,81 @@
     });
 
     // Automation hook: Playwright waits on window.__mlt.ready and asserts on it.
-    window.__mlt = { ready: false, error: null, encoding, source, sourceLayer, features: null };
+    window.__mlt = { ready: false, error: null, encoding, styleId, sourceLayer, features: null };
     const setStatus = (txt, cls) => {
       const el = document.getElementById('status');
       el.textContent = txt;
       el.className = cls || '';
     };
+    const fail = (msg) => { window.__mlt.error = window.__mlt.error || msg; setStatus('error: ' + msg, 'err'); };
 
-    const map = new maplibregl.Map({
-      container: 'map',
-      center: [0, 20],
-      zoom: 1,
-      // MapLibre doesn't add an MLT Accept header on its own, so in MLT mode we
-      // ask Martin to transcode by adding it here. `Accept` is CORS-safelisted,
-      // so this doesn't trigger a preflight. MVT mode sends a plain request.
-      transformRequest: (url, resourceType) => {
-        if (encoding === 'mlt' && resourceType === 'Tile') {
-          return { url, headers: { Accept: 'application/vnd.maplibre-tile' } };
+    main().catch((e) => fail(String(e?.message || e)));
+
+    async function main() {
+      // The map style (sources + layers) is served by Martin; the client only
+      // chooses the encoding and adds the MLT Accept header for negotiation.
+      const res = await fetch(styleUrl);
+      if (!res.ok) throw new Error(`GET ${styleUrl} -> HTTP ${res.status}`);
+      const style = await res.json();
+
+      // The served style declares `encoding: "mlt"`. For the MVT comparison,
+      // drop it so MapLibre requests + decodes plain MVT.
+      let vectorSourceId = null;
+      for (const [id, src] of Object.entries(style.sources || {})) {
+        if (src.type === 'vector') {
+          vectorSourceId = vectorSourceId || id;
+          if (encoding !== 'mlt') delete src.encoding;
         }
-        return { url };
-      },
-      style: {
-        version: 8,
-        sources: {
-          src: {
-            type: 'vector',
-            // `encoding: 'mlt'` makes MapLibre request + decode MapLibre Tiles.
-            // Martin transcodes the underlying MVT PMTiles to MLT on demand.
-            encoding,
-            tiles: [`${base}/${source}/{z}/{x}/{y}`],
-            minzoom: 0,
-            maxzoom: 1,
-          },
+      }
+      if (!vectorSourceId) throw new Error('no vector source in style');
+
+      const map = new maplibregl.Map({
+        container: 'map',
+        style,
+        center: [0, 20],
+        zoom: 1,
+        // MapLibre doesn't add an MLT Accept header on its own, so in MLT mode
+        // we add it here. `Accept` is CORS-safelisted, so no preflight.
+        transformRequest: (url, resourceType) => {
+          if (encoding === 'mlt' && resourceType === 'Tile') {
+            return { url, headers: { Accept: 'application/vnd.maplibre-tile' } };
+          }
+          return { url };
         },
-        // Minimal OpenMapTiles-schema styling so the planet fixture is visible.
-        layers: [
-          { id: 'bg', type: 'background', paint: { 'background-color': '#a8d0f0' } },
-          { id: 'landcover', type: 'fill', source: 'src', 'source-layer': 'landcover',
-            paint: { 'fill-color': '#e6ecd8' } },
-          { id: 'water', type: 'fill', source: 'src', 'source-layer': 'water',
-            paint: { 'fill-color': '#9ecbf0' } },
-          { id: 'boundary', type: 'line', source: 'src', 'source-layer': 'boundary',
-            paint: { 'line-color': '#888', 'line-width': 0.6, 'line-dasharray': [3, 2] } },
-          { id: 'place', type: 'circle', source: 'src', 'source-layer': 'place',
-            paint: { 'circle-radius': 2.5, 'circle-color': '#c0392b',
-                     'circle-stroke-width': 1, 'circle-stroke-color': '#fff' } },
-        ],
-      },
-    });
+      });
 
-    // Navigation + geolocate ("locate me") controls.
-    map.addControl(new maplibregl.NavigationControl(), 'top-right');
-    map.addControl(
-      new maplibregl.GeolocateControl({
-        positionOptions: { enableHighAccuracy: true },
-        trackUserLocation: true,
-        showUserLocation: true,
-      }),
-      'top-right',
-    );
+      map.addControl(new maplibregl.NavigationControl(), 'top-right');
+      map.addControl(
+        new maplibregl.GeolocateControl({
+          positionOptions: { enableHighAccuracy: true },
+          trackUserLocation: true,
+          showUserLocation: true,
+        }),
+        'top-right',
+      );
 
-    // Live zoom-level readout.
-    const zoomEl = document.getElementById('zoom');
-    const updateZoom = () => { zoomEl.textContent = 'z' + map.getZoom().toFixed(2); };
-    map.on('zoom', updateZoom);
-    map.on('load', updateZoom);
+      const zoomEl = document.getElementById('zoom');
+      const updateZoom = () => { zoomEl.textContent = 'z' + map.getZoom().toFixed(2); };
+      map.on('zoom', updateZoom);
+      map.on('load', updateZoom);
 
-    map.on('error', (e) => {
-      const msg = e?.error?.message || String(e?.error || e);
-      // Capture the first real error.
-      if (!window.__mlt.error) window.__mlt.error = msg;
-      setStatus('error: ' + msg, 'err');
-    });
+      map.on('error', (e) => fail(e?.error?.message || String(e?.error || e)));
 
-    map.on('idle', () => {
-      if (window.__mlt.ready) return;
-      let feats = [];
-      try {
-        feats = map.querySourceFeatures('src', { sourceLayer });
-      } catch (err) {
-        window.__mlt.error = window.__mlt.error || String(err);
-      }
-      window.__mlt.features = feats.length;
-      window.__mlt.ready = true;
-      if (!window.__mlt.error) {
-        setStatus(`ok — decoded ${feats.length} ${encoding.toUpperCase()} '${sourceLayer}' features`, 'ok');
-      }
-    });
+      map.on('idle', () => {
+        if (window.__mlt.ready) return;
+        let feats = [];
+        try {
+          feats = map.querySourceFeatures(vectorSourceId, { sourceLayer });
+        } catch (err) {
+          window.__mlt.error = window.__mlt.error || String(err);
+        }
+        window.__mlt.features = feats.length;
+        window.__mlt.ready = true;
+        if (!window.__mlt.error) {
+          setStatus(`ok — decoded ${feats.length} ${encoding.toUpperCase()} '${sourceLayer}' features`, 'ok');
+        }
+      });
+    }
   </script>
 </body>
 </html>

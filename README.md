@@ -4,20 +4,23 @@ End-to-end check that a **MapLibre web client can actually decode MLT
 (MapLibre Tiles) produced by [Martin](https://github.com/maplibre/martin)**.
 
 Martin is given a PMTiles archive containing **MVT** tiles and transcodes them
-to **MLT** on the fly. A minimal MapLibre GL JS page loads that source with
-`encoding: "mlt"` and we assert — both visually and via Playwright — that the
-tiles decode into real features.
+to **MLT** on the fly. Martin also serves the **map style**; the MapLibre GL JS
+page just loads `/style/planet` (whose source declares `encoding: "mlt"`) and we
+assert — both visually and via Playwright — that the tiles decode into real
+features.
 
 ```
+bin/start                   start tileserver + www app together (Ctrl-C stops both)
 bin/start-martin            build + run Martin on :3000
 bin/start-www               build + serve the www app on :8081
 bin/test-www                start tileserver, run the Playwright tests
 tileserver/
   martin/                   Martin, pinned as a git submodule (upstream main)
-  martin.yaml               serves the PMTiles source, convert_to_mlt: auto
+  martin.yaml               serves the PMTiles source + style, convert_to_mlt: auto
   data/planet.pmtiles       MVT fixture, OpenMapTiles schema (input data)
+  styles/planet.json        map style served at /style/planet
 clients/www/
-  index.html                minimal MapLibre app (MLT/MVT toggle)
+  index.html                minimal MapLibre app (loads Martin's style; MLT/MVT toggle)
   tests/decode.spec.ts      Playwright decode assertions (serves via http-server)
 ```
 
@@ -35,19 +38,20 @@ start the www client and drive a real headless Chromium MapLibre map).
 ## Inspect it by hand
 
 ```bash
-# terminal 1 — tileserver on :3000
-bin/start-martin
+# both servers in one terminal (Ctrl-C stops both)
+bin/start
 
-# terminal 2 — www client on :8081
-bin/start-www
+# …or run them separately:
+bin/start-martin   # tileserver on :3000
+bin/start-www      # www client on :8081
 ```
 
 Then open <http://localhost:8081/?encoding=mlt> and use the **encoding** dropdown
 to flip between `mlt` and `mvt` — both should render identically. The status bar
 shows the decoded feature count (and any decode error).
 
-Useful query params: `base` (tileserver URL), `source`, `sourceLayer`,
-`encoding`.
+Useful query params: `base` (tileserver URL), `style` (Martin style id),
+`sourceLayer`, `encoding`.
 
 ## Updating Martin
 

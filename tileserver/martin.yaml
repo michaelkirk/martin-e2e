@@ -22,3 +22,10 @@ pmtiles:
   convert_to_mlt: auto
   sources:
     planet: data/planet.pmtiles
+
+# Served at /style/planet. The style's source uses a relative tiles URL
+# (/planet/{z}/{x}/{y}) which Martin expands to an absolute URL per request,
+# and `encoding: mlt` so MapLibre decodes the transcoded MLT tiles.
+styles:
+  sources:
+    planet: styles/planet.json

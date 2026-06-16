@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#
+# Start both servers for local inspection:
+#   - the Martin tileserver (:3000)
+#   - the www MapLibre app (:8081)
+#
+# Ctrl-C stops both.
+#
+# Env: MARTIN_PORT (default 3000), WWW_PORT (default 8081)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WWW_PORT="${WWW_PORT:-8081}"
+
+pids=()
+cleanup() {
+  trap - INT TERM EXIT
+  for pid in "${pids[@]}"; do
+    kill "$pid" 2>/dev/null || true
+  done
+  wait 2>/dev/null || true
+}
+trap cleanup INT TERM EXIT
+
+"$ROOT/bin/start-martin" &
+pids+=($!)
+
+"$ROOT/bin/start-www" &
+pids+=($!)
+
+echo "Tileserver + www app starting. Open http://localhost:${WWW_PORT}/?encoding=mlt" >&2
+
+# Exit (and trigger cleanup) as soon as either server stops.
+wait -n

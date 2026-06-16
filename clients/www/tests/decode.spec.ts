@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // Base URL of the running Martin tileserver (started by bin/test-www).
 const MARTIN_URL = process.env.MARTIN_URL || 'http://localhost:3000';
-const SOURCE = process.env.MLT_SOURCE || 'planet';
+const STYLE = process.env.MLT_STYLE || 'planet';
 const SOURCE_LAYER = process.env.MLT_SOURCE_LAYER || 'water';
 
 type MltState = {
@@ -16,7 +16,7 @@ type MltState = {
 async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<MltState> {
   const url =
     `/?base=${encodeURIComponent(MARTIN_URL)}` +
-    `&source=${encodeURIComponent(SOURCE)}` +
+    `&style=${encodeURIComponent(STYLE)}` +
     `&sourceLayer=${encodeURIComponent(SOURCE_LAYER)}` +
     `&encoding=${encoding}`;
   await page.goto(url);
