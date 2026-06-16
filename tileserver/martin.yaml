@@ -1,0 +1,24 @@
+# Martin configuration for the MLT end-to-end web-client harness.
+#
+# A single PMTiles source whose tiles are MVT (OpenMapTiles schema, global,
+# zoom 0-1). With `convert_to_mlt: auto`, Martin transcodes MVT -> MLT on the
+# fly for requests carrying `Accept: application/vnd.maplibre-tile`, and serves
+# the original MVT otherwise.
+#
+# The www client drives that negotiation: in MLT mode it adds the MLT Accept
+# header (via MapLibre `transformRequest`) and decodes the response as MLT;
+# in MVT mode it sends a plain request and decodes MVT.
+#
+# Paths are resolved relative to the working directory (bin/start-martin cd's
+# into tileserver/ before launching).
+
+listen_addresses: '0.0.0.0:3000'
+
+# Allow the www client (served from a different origin/port) to fetch tiles.
+cors: true
+
+pmtiles:
+  # Enable on-the-fly MVT -> MLT transcoding for every PMTiles source below.
+  convert_to_mlt: auto
+  sources:
+    planet: data/planet.pmtiles

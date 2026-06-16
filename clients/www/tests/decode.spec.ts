@@ -1,0 +1,51 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Base URL of the running Martin tileserver (started by bin/test-www).
+const MARTIN_URL = process.env.MARTIN_URL || 'http://localhost:3000';
+const SOURCE = process.env.MLT_SOURCE || 'planet';
+const SOURCE_LAYER = process.env.MLT_SOURCE_LAYER || 'water';
+
+type MltState = {
+  ready: boolean;
+  error: string | null;
+  encoding: string;
+  features: number | null;
+};
+
+/** Load the www client with a given encoding and return the decode result. */
+async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<MltState> {
+  const url =
+    `/?base=${encodeURIComponent(MARTIN_URL)}` +
+    `&source=${encodeURIComponent(SOURCE)}` +
+    `&sourceLayer=${encodeURIComponent(SOURCE_LAYER)}` +
+    `&encoding=${encoding}`;
+  await page.goto(url);
+  await page.waitForFunction(() => (window as any).__mlt?.ready === true, null, {
+    timeout: 30_000,
+  });
+  return page.evaluate(() => (window as any).__mlt as MltState);
+}
+
+test('MapLibre decodes Martin MLT tiles', async ({ page }) => {
+  const state = await loadAndDecode(page, 'mlt');
+
+  expect(state.error, `map reported an error: ${state.error}`).toBeNull();
+  expect(state.encoding).toBe('mlt');
+  // A non-zero feature count proves the MLT bytes were decoded into real
+  // features by MapLibre's own MLT pipeline.
+  expect(state.features ?? 0).toBeGreaterThan(0);
+
+  await page.screenshot({ path: 'test-results/mlt.png', fullPage: true });
+});
+
+test('MLT decodes to the same features as MVT', async ({ page }) => {
+  const mvt = await loadAndDecode(page, 'mvt');
+  expect(mvt.error, `MVT map reported an error: ${mvt.error}`).toBeNull();
+  expect(mvt.features ?? 0).toBeGreaterThan(0);
+
+  const mlt = await loadAndDecode(page, 'mlt');
+  expect(mlt.error, `MLT map reported an error: ${mlt.error}`).toBeNull();
+
+  // The MVT -> MLT transcode must be lossless as seen by the client.
+  expect(mlt.features).toBe(mvt.features);
+});

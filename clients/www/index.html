@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Martin MLT decode check</title>
+  <meta name="viewport" content="initial-scale=1,width=device-width" />
+  <link rel="stylesheet" href="node_modules/maplibre-gl/dist/maplibre-gl.css" />
+  <script src="node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
+  <style>
+    html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
+    #bar { height: 40px; display: flex; align-items: center; gap: 14px; padding: 0 12px; box-sizing: border-box; border-bottom: 1px solid #ccc; }
+    #map { position: absolute; top: 41px; bottom: 0; width: 100%; }
+    #status { font-family: ui-monospace, monospace; }
+    #zoom { font-family: ui-monospace, monospace; margin-left: auto; }
+    .ok  { color: #157f3b; }
+    .err { color: #c0392b; }
+    code { background: #f1f1f1; padding: 1px 4px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <div id="bar">
+    <strong>Martin&nbsp;MLT</strong>
+    <label>encoding:
+      <select id="encoding">
+        <option value="mlt">mlt</option>
+        <option value="mvt">mvt</option>
+      </select>
+    </label>
+    <span>source: <code id="src"></code></span>
+    <span id="status">loading…</span>
+    <span id="zoom">z—</span>
+  </div>
+  <div id="map"></div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const base = (params.get('base') || 'http://localhost:3000').replace(/\/+$/, '');
+    const encoding = params.get('encoding') || 'mlt';
+    const sourceLayer = params.get('sourceLayer') || 'water';
+    const source = params.get('source') || 'planet';
+
+    document.getElementById('src').textContent = source;
+    document.getElementById('encoding').value = encoding;
+    document.getElementById('encoding').addEventListener('change', (e) => {
+      params.set('encoding', e.target.value);
+      location.search = params.toString();
+    });
+
+    // Automation hook: Playwright waits on window.__mlt.ready and asserts on it.
+    window.__mlt = { ready: false, error: null, encoding, source, sourceLayer, features: null };
+    const setStatus = (txt, cls) => {
+      const el = document.getElementById('status');
+      el.textContent = txt;
+      el.className = cls || '';
+    };
+
+    const map = new maplibregl.Map({
+      container: 'map',
+      center: [0, 20],
+      zoom: 1,
+      // MapLibre doesn't add an MLT Accept header on its own, so in MLT mode we
+      // ask Martin to transcode by adding it here. `Accept` is CORS-safelisted,
+      // so this doesn't trigger a preflight. MVT mode sends a plain request.
+      transformRequest: (url, resourceType) => {
+        if (encoding === 'mlt' && resourceType === 'Tile') {
+          return { url, headers: { Accept: 'application/vnd.maplibre-tile' } };
+        }
+        return { url };
+      },
+      style: {
+        version: 8,
+        sources: {
+          src: {
+            type: 'vector',
+            // `encoding: 'mlt'` makes MapLibre request + decode MapLibre Tiles.
+            // Martin transcodes the underlying MVT PMTiles to MLT on demand.
+            encoding,
+            tiles: [`${base}/${source}/{z}/{x}/{y}`],
+            minzoom: 0,
+            maxzoom: 1,
+          },
+        },
+        // Minimal OpenMapTiles-schema styling so the planet fixture is visible.
+        layers: [
+          { id: 'bg', type: 'background', paint: { 'background-color': '#a8d0f0' } },
+          { id: 'landcover', type: 'fill', source: 'src', 'source-layer': 'landcover',
+            paint: { 'fill-color': '#e6ecd8' } },
+          { id: 'water', type: 'fill', source: 'src', 'source-layer': 'water',
+            paint: { 'fill-color': '#9ecbf0' } },
+          { id: 'boundary', type: 'line', source: 'src', 'source-layer': 'boundary',
+            paint: { 'line-color': '#888', 'line-width': 0.6, 'line-dasharray': [3, 2] } },
+          { id: 'place', type: 'circle', source: 'src', 'source-layer': 'place',
+            paint: { 'circle-radius': 2.5, 'circle-color': '#c0392b',
+                     'circle-stroke-width': 1, 'circle-stroke-color': '#fff' } },
+        ],
+      },
+    });
+
+    // Navigation + geolocate ("locate me") controls.
+    map.addControl(new maplibregl.NavigationControl(), 'top-right');
+    map.addControl(
+      new maplibregl.GeolocateControl({
+        positionOptions: { enableHighAccuracy: true },
+        trackUserLocation: true,
+        showUserLocation: true,
+      }),
+      'top-right',
+    );
+
+    // Live zoom-level readout.
+    const zoomEl = document.getElementById('zoom');
+    const updateZoom = () => { zoomEl.textContent = 'z' + map.getZoom().toFixed(2); };
+    map.on('zoom', updateZoom);
+    map.on('load', updateZoom);
+
+    map.on('error', (e) => {
+      const msg = e?.error?.message || String(e?.error || e);
+      // Capture the first real error.
+      if (!window.__mlt.error) window.__mlt.error = msg;
+      setStatus('error: ' + msg, 'err');
+    });
+
+    map.on('idle', () => {
+      if (window.__mlt.ready) return;
+      let feats = [];
+      try {
+        feats = map.querySourceFeatures('src', { sourceLayer });
+      } catch (err) {
+        window.__mlt.error = window.__mlt.error || String(err);
+      }
+      window.__mlt.features = feats.length;
+      window.__mlt.ready = true;
+      if (!window.__mlt.error) {
+        setStatus(`ok — decoded ${feats.length} ${encoding.toUpperCase()} '${sourceLayer}' features`, 'ok');
+      }
+    });
+  </script>
+</body>
+</html>

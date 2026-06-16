@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+#
+# End-to-end check that a MapLibre web client can decode MLT tiles produced by
+# Martin:
+#
+#   1. build + start the Martin tileserver (serves an MVT PMTiles, transcodes
+#      to MLT on demand)
+#   2. run the Playwright tests, which start the static www client and drive a
+#      real MapLibre map against the running tileserver
+#
+# Env:
+#   MARTIN_PORT  tileserver port (default 3000)
+#   WWW_PORT     www client port (default 8080)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+MARTIN_PORT="${MARTIN_PORT:-3000}"
+WWW_PORT="${WWW_PORT:-8080}"
+MARTIN_URL="http://localhost:${MARTIN_PORT}"
+
+if [[ ! -f "$ROOT/tileserver/martin/Cargo.toml" ]]; then
+  echo "Martin submodule missing; initializing…" >&2
+  git -C "$ROOT" submodule update --init --recursive
+fi
+
+cleanup() {
+  if [[ -n "${MARTIN_PID:-}" ]] && kill -0 "$MARTIN_PID" 2>/dev/null; then
+    kill "$MARTIN_PID" 2>/dev/null || true
+    wait "$MARTIN_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+echo "==> Building + starting Martin tileserver" >&2
+MARTIN_PORT="$MARTIN_PORT" "$ROOT/bin/start-martin" &
+MARTIN_PID=$!
+
+echo "==> Waiting for tileserver at $MARTIN_URL/health" >&2
+for _ in $(seq 1 120); do
+  if curl -fsS "$MARTIN_URL/health" >/dev/null 2>&1; then
+    echo "    tileserver is up" >&2
+    break
+  fi
+  if ! kill -0 "$MARTIN_PID" 2>/dev/null; then
+    echo "tileserver exited before becoming healthy" >&2
+    exit 1
+  fi
+  sleep 1
+done
+
+echo "==> Installing www client deps" >&2
+(cd "$ROOT/clients/www" && npm install --no-audit --no-fund)
+
+echo "==> Installing Playwright Chromium" >&2
+(cd "$ROOT/clients/www" && npx playwright install chromium)
+
+echo "==> Running Playwright tests" >&2
+(cd "$ROOT/clients/www" && MARTIN_URL="$MARTIN_URL" WWW_PORT="$WWW_PORT" npx playwright test "$@")

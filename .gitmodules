@@ -1,0 +1,4 @@
+[submodule "tileserver/martin"]
+	path = tileserver/martin
+	url = https://github.com/maplibre/martin.git
+	branch = main
