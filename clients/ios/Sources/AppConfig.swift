@@ -9,6 +9,17 @@ enum Encoding: String, CaseIterable, Identifiable {
     var id: String {
         rawValue
     }
+
+    /// Martin serves MVT by default and only transcodes to MLT when the tile
+    /// request asks for `application/vnd.maplibre-tile`. MapLibre Native (like
+    /// MapLibre GL JS) doesn't add this header on its own, so the client injects
+    /// it on tile requests — see `TileInspectorURLProtocol`. 
+    var tileAcceptHeader: String? {
+        switch self {
+        case .mlt: return "application/vnd.maplibre-tile"
+        case .mvt: return nil
+        }
+    }
 }
 
 /// Central configuration for the iOS client.

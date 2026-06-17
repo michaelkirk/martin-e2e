@@ -113,8 +113,9 @@
         style,
         center: [0, 20],
         zoom: 1,
-        // MapLibre doesn't add an MLT Accept header on its own, so in MLT mode
-        // we add it here. `Accept` is CORS-safelisted, so no preflight.
+        // Martin serves MVT by default and only transcodes to MLT when the tile
+        // request carries `Accept: application/vnd.maplibre-tile`. MapLibre
+        // doesn't add that header on its own, so in MLT mode we add it here.
         transformRequest: (url, resourceType) => {
           if (encoding === 'mlt' && resourceType === 'Tile') {
             return { url, headers: { Accept: 'application/vnd.maplibre-tile' } };

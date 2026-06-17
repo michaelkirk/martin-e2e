@@ -1,8 +1,17 @@
 import Foundation
 import MapLibre
 
-/// A `URLProtocol` that observes MapLibre Native's tile responses, reports their
-/// `Content-Type` to `TileInspector`, and forwards the response unchanged.
+/// A `URLProtocol` sitting on MapLibre Native's tile request path. It does two
+/// things, both because MapLibre Native has no per-request hook like the www
+/// client's `transformRequest`:
+///
+/// 1. **Injects the MLT `Accept` header.** Martin serves MVT unless the request
+///    asks for `application/vnd.maplibre-tile`, and MapLibre Native won't add
+///    that on its own — so without this, every tile would arrive as MVT no
+///    matter which encoding is selected. Mirrors `clients/www/index.html`.
+/// 2. **Observes the response `Content-Type`** and reports it to `TileInspector`,
+///    so the UI (and UI tests) can verify whether MapLibre is *actually*
+///    fetching MLT versus MVT — the bytes on the wire, not the style's claim.
 ///
 /// Registered on MapLibre's own session configuration via `MLNNetworkConfiguration`
 /// so it sees the SDK's tile requests (not just app-level ones).
@@ -10,6 +19,12 @@ final class TileInspectorURLProtocol: URLProtocol, URLSessionDataDelegate {
     private static let handledKey = "TileInspectorHandled"
     private var session: URLSession?
     private var dataTask: URLSessionDataTask?
+
+    /// The tile encoding the app currently wants. Set by `ContentView` when it
+    /// (re)loads the style; read in `startLoading` to inject the matching
+    /// `Accept` header. This is the iOS counterpart to the www client choosing
+    /// the encoding in its `transformRequest`.
+    static var requestedEncoding: Encoding = .mvt
 
     /// Install on MapLibre's network stack. Call once at launch, before any map.
     static func install() {
@@ -34,6 +49,10 @@ final class TileInspectorURLProtocol: URLProtocol, URLSessionDataDelegate {
             return
         }
         Self.setProperty(true, forKey: Self.handledKey, in: mutable)
+
+        if let accept = Self.requestedEncoding.tileAcceptHeader {
+            mutable.setValue(accept, forHTTPHeaderField: "Accept")
+        }
 
         let config = URLSessionConfiguration.default
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
