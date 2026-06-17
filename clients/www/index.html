@@ -25,6 +25,7 @@
   <div id="bar">
     <strong>Martin&nbsp;MLT</strong>
     <span>style: <a id="style" target="_blank" rel="noreferrer"></a></span>
+    <span>tilejson: <a id="tilejson" target="_blank" rel="noreferrer"></a></span>
     <span id="encoding">encoding:
       <label><input type="radio" name="encoding" value="mvt"> mvt</label>
       <label><input type="radio" name="encoding" value="mlt"> mlt</label>
@@ -42,28 +43,24 @@
     // default export, so import the namespace to keep using `maplibregl.Map` etc.
     import * as maplibregl from './node_modules/maplibre-gl/dist/maplibre-gl.mjs';
 
-    const params = new URLSearchParams(location.search);
-    const base = (params.get('base') || 'http://localhost:3000').replace(/\/+$/, '');
-    const encoding = params.get('encoding') || 'mlt';
-    const styleId = 'my-style';
-    const sourceLayer = params.get('sourceLayer') || 'water';
-    const styleUrl = `${base}/style/${styleId}`;
+    // Everything is hardcoded — the only control is the encoding (mvt/mlt) radio.
+    const BASE = 'http://localhost:3000';
+    const STYLE_ID = 'my-style';
+    const SOURCE_LAYER = 'water';
+    const styleUrl = `${BASE}/style/${STYLE_ID}`;
 
     const styleEl = document.getElementById('style');
     styleEl.textContent = styleUrl;
     styleEl.href = styleUrl;
-    // Encoding switch: radio buttons; selecting one reloads with the new param.
-    for (const input of document.querySelectorAll('input[name="encoding"]')) {
-      input.checked = input.value === encoding;
-      input.addEventListener('change', () => {
-        params.set('encoding', input.value);
-        location.search = params.toString();
-      });
-    }
+    // The TileJSON URL is parsed from the fetched style's source `url` (set in render()).
+    const tilejsonEl = document.getElementById('tilejson');
 
-    // Automation hook: Playwright waits on window.__tileState.ready and asserts
-    // on it. Covers both encodings (MLT and MVT), hence the encoding-neutral name.
-    window.__tileState = { ready: false, error: null, encoding, styleId, sourceLayer, features: null, tileContentType: null };
+    const setStatus = (txt, cls) => {
+      const el = document.getElementById('status');
+      el.textContent = txt;
+      el.className = cls || '';
+    };
+    const fail = (msg) => { window.__tileState.error = window.__tileState.error || msg; setStatus('error: ' + msg, 'err'); };
 
     // Record what Martin actually returns for a tile in this encoding — proof of
     // MVT (application/x-protobuf) vs MLT (application/vnd.maplibre-tile) on the
@@ -85,16 +82,28 @@
       window.__tileState.tileContentType = ct;
       document.getElementById('tileType').textContent = 'Received tile Content-Type: ' + (ct || '—');
     }
-    const setStatus = (txt, cls) => {
-      const el = document.getElementById('status');
-      el.textContent = txt;
-      el.className = cls || '';
-    };
-    const fail = (msg) => { window.__tileState.error = window.__tileState.error || msg; setStatus('error: ' + msg, 'err'); };
 
-    main().catch((e) => fail(String(e?.message || e)));
+    // The selected encoding drives an in-place re-render (no reload).
+    let encoding = 'mlt';
+    let map = null;
 
-    async function main() {
+    for (const input of document.querySelectorAll('input[name="encoding"]')) {
+      input.checked = input.value === encoding;
+      input.addEventListener('change', () => {
+        encoding = input.value;
+        render().catch((e) => fail(String(e?.message || e)));
+      });
+    }
+    render().catch((e) => fail(String(e?.message || e)));
+
+    async function render() {
+      const enc = encoding;
+      if (map) { map.remove(); map = null; }
+      // Automation hook (re-created per render): Playwright waits on it. The
+      // encoding-neutral name covers both MLT and MVT.
+      window.__tileState = { ready: false, error: null, encoding: enc, styleId: STYLE_ID, sourceLayer: SOURCE_LAYER, features: null, tileContentType: null };
+      setStatus('loading…');
+
       // The map style (sources + layers) is served by Martin; the client only
       // chooses the encoding and adds the MLT Accept header for negotiation.
       const res = await fetch(styleUrl);
@@ -107,15 +116,20 @@
       for (const [id, src] of Object.entries(style.sources || {})) {
         if (src.type === 'vector') {
           vectorSourceId = vectorSourceId || id;
-          if (encoding !== 'mlt') delete src.encoding;
+          if (enc !== 'mlt') delete src.encoding;
         }
       }
       if (!vectorSourceId) throw new Error('no vector source in style');
 
-      // Surface the actual tile Content-Type before rendering.
-      await recordTileContentType(style.sources[vectorSourceId], encoding);
+      // Show the TileJSON URL the source points at (Martin expands it to absolute).
+      const tilejsonUrl = style.sources[vectorSourceId].url || '';
+      tilejsonEl.textContent = tilejsonUrl || '—';
+      tilejsonEl.href = tilejsonUrl;
 
-      const map = new maplibregl.Map({
+      // Surface the actual tile Content-Type before rendering.
+      await recordTileContentType(style.sources[vectorSourceId], enc);
+
+      map = new maplibregl.Map({
         container: 'map',
         style,
         center: [0, 20],
@@ -124,7 +138,7 @@
         // request carries `Accept: application/vnd.maplibre-tile`. MapLibre
         // doesn't add that header on its own, so in MLT mode we add it here.
         transformRequest: (url, resourceType) => {
-          if (encoding === 'mlt' && resourceType === 'Tile') {
+          if (enc === 'mlt' && resourceType === 'Tile') {
             return { url, headers: { Accept: 'application/vnd.maplibre-tile' } };
           }
           return { url };
@@ -152,14 +166,14 @@
         if (window.__tileState.ready) return;
         let feats = [];
         try {
-          feats = map.querySourceFeatures(vectorSourceId, { sourceLayer });
+          feats = map.querySourceFeatures(vectorSourceId, { sourceLayer: SOURCE_LAYER });
         } catch (err) {
           window.__tileState.error = window.__tileState.error || String(err);
         }
         window.__tileState.features = feats.length;
         window.__tileState.ready = true;
         if (!window.__tileState.error) {
-          setStatus(`ok — decoded ${feats.length} ${encoding.toUpperCase()} '${sourceLayer}' features`, 'ok');
+          setStatus(`ok — decoded ${feats.length} ${enc.toUpperCase()} '${SOURCE_LAYER}' features`, 'ok');
         }
       });
     }

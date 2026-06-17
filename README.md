@@ -55,14 +55,6 @@ bin/start-martin   # tileserver
 bin/start-www      # www client
 ```
 
-Each script prints the URL it's listening on (ports come from [`.env`](.env)).
-Open the www app's `/?encoding=mlt` and use the **encoding** dropdown to flip
-between `mlt` and `mvt` — both should render identically. The status bar shows
-the decoded feature count (and any decode error).
-
-Useful query params: `base` (tileserver URL), `sourceLayer`, `encoding`.
-(The style is fixed to `my-style`.)
-
 ## Gotchas
 
 Running list of non-obvious things when wiring the clients to Martin:

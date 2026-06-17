@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Base URL of the running Martin tileserver (started by bin/test-www).
-const MARTIN_URL = process.env.MARTIN_URL || 'http://localhost:3000';
-const STYLE = process.env.MARTIN_STYLE || 'my-style';
-const SOURCE_LAYER = process.env.MARTIN_SOURCE_LAYER || 'water';
+// The www client hardcodes its config (tileserver base, style, source layer);
+// the only control is the encoding radio, which this test toggles. The page is
+// served by http-server (Playwright's baseURL); Martin is at localhost:3000.
 
 // Tile decode state surfaced by the www client. Encoding-neutral: the same
 // shape is populated for both MLT and MVT (mirrors window.__tileState).
@@ -19,22 +18,21 @@ type TileState = {
 const MVT_CONTENT_TYPE = 'application/x-protobuf';
 const MLT_CONTENT_TYPE = 'application/vnd.maplibre-tile';
 
-/** Load the www client with a given encoding and return the decode result. */
+/** Load the www client, select an encoding via its radio, return the result. */
 async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<TileState> {
-  const url =
-    `/?base=${encodeURIComponent(MARTIN_URL)}` +
-    `&style=${encodeURIComponent(STYLE)}` +
-    `&sourceLayer=${encodeURIComponent(SOURCE_LAYER)}` +
-    `&encoding=${encoding}`;
-  await page.goto(url);
-  // Resolve as soon as the map is ready OR reports an error, so an error status
-  // fails the test immediately instead of waiting out the timeout.
+  await page.goto('/');
+  // The encoding radio is the app's only control; selecting it re-renders the
+  // map in place (mlt is the default, so checking it is a harmless no-op).
+  await page.check(`input[name="encoding"][value="${encoding}"]`);
+  // Resolve once the chosen encoding's map is ready OR reports an error, so an
+  // error fails the test immediately instead of waiting out the timeout. Gate on
+  // the encoding too, so we never read a stale state from the previous render.
   await page.waitForFunction(
-    () => {
+    (enc) => {
       const s = (window as any).__tileState;
-      return s?.ready === true || s?.error != null;
+      return s?.encoding === enc && (s.ready === true || s.error != null);
     },
-    null,
+    encoding,
     { timeout: 30_000 },
   );
   return page.evaluate(() => (window as any).__tileState as TileState);
