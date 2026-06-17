@@ -19,7 +19,10 @@ cors: true
 
 pmtiles:
   # Enable on-the-fly MVT -> MLT transcoding for every PMTiles source below.
-  convert_to_mlt: auto
+  convert_to_mlt:
+    # Without this, maplibre-gl@5.24.0 fails with
+    # > Currently only optional string fields are implemented for a struct.
+    allow_shared_dict: false
   sources:
     planet: data/planet.pmtiles
 

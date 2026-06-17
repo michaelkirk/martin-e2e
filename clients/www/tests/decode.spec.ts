@@ -45,7 +45,6 @@ test('MVT: MapLibre decodes Martin MVT tiles', async ({ page }) => {
   await page.screenshot({ path: 'test-results/mvt.png', fullPage: true });
 });
 
-/*
 test('MapLibre decodes Martin MLT tiles', async ({ page }) => {
   const state = await loadAndDecode(page, 'mlt');
 
@@ -58,6 +57,7 @@ test('MapLibre decodes Martin MLT tiles', async ({ page }) => {
   await page.screenshot({ path: 'test-results/mlt.png', fullPage: true });
 });
 
+/*
 test('MLT decodes to the same features as MVT', async ({ page }) => {
   const mvt = await loadAndDecode(page, 'mvt');
   expect(mvt.error, `MVT map reported an error: ${mvt.error}`).toBeNull();
