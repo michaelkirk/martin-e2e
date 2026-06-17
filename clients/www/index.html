@@ -8,9 +8,13 @@
   <script src="node_modules/maplibre-gl/dist/maplibre-gl.js"></script>
   <style>
     html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
-    #bar { height: 40px; display: flex; align-items: center; gap: 14px; padding: 0 12px; box-sizing: border-box; border-bottom: 1px solid #ccc; }
-    #map { position: absolute; top: 41px; bottom: 0; width: 100%; }
+    body { display: flex; flex-direction: column; }
+    #bar { height: 40px; display: flex; align-items: center; gap: 14px; padding: 0 12px; box-sizing: border-box; border-bottom: 1px solid #ccc; flex: 0 0 auto; }
+    #statusbar { display: flex; align-items: center; padding: 6px 12px; box-sizing: border-box; border-bottom: 1px solid #ccc; flex: 0 0 auto; }
+    #map { flex: 1 1 auto; min-height: 0; }
     #status { font-family: ui-monospace, monospace; }
+    #encoding { display: inline-flex; align-items: center; gap: 12px; }
+    #encoding label { font-family: ui-monospace, monospace; }
     #zoom { font-family: ui-monospace, monospace; margin-left: auto; }
     .ok  { color: #157f3b; }
     .err { color: #c0392b; }
@@ -20,15 +24,15 @@
 <body>
   <div id="bar">
     <strong>Martin&nbsp;MLT</strong>
-    <label>encoding:
-      <select id="encoding">
-        <option value="mlt">mlt</option>
-        <option value="mvt">mvt</option>
-      </select>
-    </label>
-    <span>style: <code id="style"></code></span>
-    <span id="status">loading…</span>
+    <span>style: <a id="style" target="_blank" rel="noreferrer"></a></span>
+    <span id="encoding">encoding:
+      <label><input type="radio" name="encoding" value="mvt"> mvt</label>
+      <label><input type="radio" name="encoding" value="mlt"> mlt</label>
+    </span>
     <span id="zoom">z—</span>
+  </div>
+  <div id="statusbar">
+    <span id="status">loading…</span>
   </div>
   <div id="map"></div>
 
@@ -40,12 +44,17 @@
     const sourceLayer = params.get('sourceLayer') || 'water';
     const styleUrl = `${base}/style/${styleId}`;
 
-    document.getElementById('style').textContent = styleId;
-    document.getElementById('encoding').value = encoding;
-    document.getElementById('encoding').addEventListener('change', (e) => {
-      params.set('encoding', e.target.value);
-      location.search = params.toString();
-    });
+    const styleEl = document.getElementById('style');
+    styleEl.textContent = styleUrl;
+    styleEl.href = styleUrl;
+    // Encoding switch: radio buttons; selecting one reloads with the new param.
+    for (const input of document.querySelectorAll('input[name="encoding"]')) {
+      input.checked = input.value === encoding;
+      input.addEventListener('change', () => {
+        params.set('encoding', input.value);
+        location.search = params.toString();
+      });
+    }
 
     // Automation hook: Playwright waits on window.__mlt.ready and asserts on it.
     window.__mlt = { ready: false, error: null, encoding, styleId, sourceLayer, features: null };
