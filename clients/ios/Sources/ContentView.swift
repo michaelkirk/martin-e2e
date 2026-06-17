@@ -120,6 +120,8 @@ struct ContentView: View {
         // Clear the last observed Content-Type so the label reflects the tiles
         // fetched for the newly selected encoding.
         inspector.reset()
+        // Discard any decode error captured while the previous encoding loaded.
+        MapLogSink.shared.reset()
         // Tell the tile request path which encoding to negotiate, so it injects
         // the matching Accept header (MapLibre Native won't on its own). Set
         // before the map starts fetching tiles for this encoding.

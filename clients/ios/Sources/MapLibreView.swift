@@ -55,12 +55,21 @@ struct MapLibreView: UIViewRepresentable {
         func mapViewDidFinishRenderingMap(_ mapView: MLNMapView, fullyRendered: Bool) {
             print("mapView didFinishRenderingMap fullyRendered=\(fullyRendered)")
             guard fullyRendered, case .loading = model.status else { return }
-            // Count decoded features in the configured source layer as proof the
-            // tiles were decoded — analogous to the www client's feature count.
+            // Count decoded features as proof the tiles were decoded — analogous
+            // to the www client's feature count.
             let features = mapView.visibleFeatures(
                 in: mapView.bounds,
                 styleLayerIdentifiers: nil
             )
+            // A failed MLT decode renders an *empty* map but raises no delegate
+            // error — MapLibre Native only logs it (unlike GL JS's
+            // `map.on('error')`). So when nothing decoded, prefer a logged error
+            // over the misleading "decoded 0 features". A non-empty map means the
+            // decode worked, so stray error logs (glyphs, sprites) are ignored.
+            if features.isEmpty, let error = MapLogSink.shared.lastError {
+                DispatchQueue.main.async { self.model.status = .error(error) }
+                return
+            }
             DispatchQueue.main.async { self.model.status = .ready(featureCount: features.count) }
         }
 

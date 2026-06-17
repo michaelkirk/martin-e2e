@@ -9,6 +9,10 @@ import SwiftUI
 @main
 struct MapClientApp: App {
     init() {
+        // Raise MapLibre's log verbosity and capture error-level messages, so a
+        // failed decode surfaces as a real error instead of an empty map. Must
+        // be configured before any map is created.
+        MapLogSink.install()
         // Observe the Content-Type of MapLibre's tile responses.
         TileInspectorURLProtocol.install()
         // Disable the ambient tile cache so every load actually hits the network
