@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#
+# Generate the Xcode project from project.yml (XcodeGen) and open it in Xcode.
+#
+# project.yml is the source of truth; the .xcodeproj is generated + git-ignored.
+# Requires macOS + Xcode + xcodegen (`brew install xcodegen`).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+IOS_DIR="$ROOT/clients/ios"
+
+if [[ "$(uname)" != "Darwin" ]]; then
+  echo "bin/edit-ios needs macOS + Xcode; this host is $(uname)." >&2
+  exit 1
+fi
+if ! command -v xcodegen >/dev/null 2>&1; then
+  echo "xcodegen not found — install it with: brew install xcodegen" >&2
+  exit 1
+fi
+
+echo "==> Generating Xcode project (xcodegen)" >&2
+(cd "$IOS_DIR" && xcodegen generate)
+
+echo "==> Opening MapClient.xcodeproj" >&2
+open "$IOS_DIR/MapClient.xcodeproj"

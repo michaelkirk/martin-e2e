@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+#
+# Build, install, and launch the MapClient app in an iOS Simulator.
+#
+# Boots the simulator, builds the app, installs it, and launches it pointed at
+# the Martin tileserver (127.0.0.1:MARTIN_PORT). Start Martin separately with
+# `bin/start-martin` (the simulator reaches the host loopback directly).
+#
+# Requires macOS + Xcode + xcodegen (`brew install xcodegen`).
+#
+# Launches on whatever simulator is booted (or Xcode's default if none is) —
+# open the Simulator app and pick a device first if you want a specific one.
+#
+# Env:
+#   MARTIN_PORT   tileserver port (default in .env)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT lives in .env
+MARTIN_PORT="${MARTIN_PORT:-3000}"
+MARTIN_URL="http://127.0.0.1:${MARTIN_PORT}"
+IOS_DIR="$ROOT/clients/ios"
+BUNDLE_ID="org.maplibre.mlt.MapClient"
+DERIVED="$IOS_DIR/build"
+
+if [[ "$(uname)" != "Darwin" ]]; then
+  echo "bin/start-ios needs macOS + Xcode (the iOS Simulator); this host is $(uname)." >&2
+  exit 1
+fi
+if ! command -v xcodegen >/dev/null 2>&1; then
+  echo "xcodegen not found — install it with: brew install xcodegen" >&2
+  exit 1
+fi
+
+if ! curl -fsS "$MARTIN_URL/health" >/dev/null 2>&1; then
+  echo "warning: Martin not reachable at $MARTIN_URL — start it with bin/start-martin" >&2
+fi
+
+echo "==> Generating Xcode project (xcodegen)" >&2
+(cd "$IOS_DIR" && xcodegen generate)
+
+echo "==> Booting simulator" >&2
+boot_default_sim
+
+echo "==> Building MapClient" >&2
+xcodebuild build \
+  -project "$IOS_DIR/MapClient.xcodeproj" \
+  -scheme MapClient \
+  -sdk iphonesimulator \
+  -derivedDataPath "$DERIVED"
+
+APP="$DERIVED/Build/Products/Debug-iphonesimulator/MapClient.app"
+
+echo "==> Installing + launching $BUNDLE_ID (MARTIN_BASE=$MARTIN_URL)" >&2
+xcrun simctl install booted "$APP"
+exec env SIMCTL_CHILD_MARTIN_BASE="$MARTIN_URL" \
+  xcrun simctl launch --console-pty --terminate-running-process booted "$BUNDLE_ID"

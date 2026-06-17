@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+#
+# End-to-end check that the MapLibre Native iOS client can decode MLT tiles
+# produced by Martin:
+#
+#   1. build + start the Martin tileserver (serves an MVT PMTiles, transcodes
+#      to MLT on demand)
+#   2. generate the Xcode project from project.yml (XcodeGen)
+#   3. run the XCTest decode test in an iOS Simulator against the tileserver
+#
+# Requires macOS + Xcode + xcodegen (`brew install xcodegen`). The simulator
+# reaches the host tileserver via 127.0.0.1.
+#
+# Runs on whatever simulator is booted (or Xcode's default if none is) — open
+# the Simulator app and pick a device first if you want a specific one.
+#
+# Env:
+#   MARTIN_PORT   tileserver port (default in .env)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT lives in .env
+MARTIN_PORT="${MARTIN_PORT:-3000}"
+MARTIN_URL="http://127.0.0.1:${MARTIN_PORT}"
+IOS_DIR="$ROOT/clients/ios"
+
+if [[ "$(uname)" != "Darwin" ]]; then
+  echo "bin/test-ios needs macOS + Xcode (the iOS Simulator); this host is $(uname)." >&2
+  exit 1
+fi
+if ! command -v xcodegen >/dev/null 2>&1; then
+  echo "xcodegen not found — install it with: brew install xcodegen" >&2
+  exit 1
+fi
+if [[ ! -f "$ROOT/tileserver/martin/Cargo.toml" ]]; then
+  echo "Martin submodule missing; initializing…" >&2
+  git -C "$ROOT" submodule update --init --recursive
+fi
+
+cleanup() {
+  if [[ -n "${MARTIN_PID:-}" ]] && kill -0 "$MARTIN_PID" 2>/dev/null; then
+    kill "$MARTIN_PID" 2>/dev/null || true
+    wait "$MARTIN_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
+echo "==> Building + starting Martin tileserver" >&2
+MARTIN_PORT="$MARTIN_PORT" "$ROOT/bin/start-martin" &
+MARTIN_PID=$!
+
+echo "==> Waiting for tileserver at $MARTIN_URL/health" >&2
+for _ in $(seq 1 120); do
+  if curl -fsS "$MARTIN_URL/health" >/dev/null 2>&1; then
+    echo "    tileserver is up" >&2
+    break
+  fi
+  if ! kill -0 "$MARTIN_PID" 2>/dev/null; then
+    echo "tileserver exited before becoming healthy" >&2
+    exit 1
+  fi
+  sleep 1
+done
+
+echo "==> Generating Xcode project (xcodegen)" >&2
+(cd "$IOS_DIR" && xcodegen generate)
+
+echo "==> Booting simulator" >&2
+boot_default_sim
+UDID="$(xcrun simctl list devices booted | grep -Eo '[0-9A-Fa-f-]{36}' | head -1)"
+
+echo "==> Running iOS Simulator tests (id=$UDID)" >&2
+xcodebuild test \
+  -project "$IOS_DIR/MapClient.xcodeproj" \
+  -scheme MapClient \
+  -destination "id=$UDID" \
+  MARTIN_BASE="$MARTIN_URL"

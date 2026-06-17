@@ -1,0 +1,77 @@
+# XcodeGen project spec — the text-based source of truth for the iOS client.
+#
+# The .xcodeproj is generated from this file (and git-ignored). On a Mac:
+#
+#   brew install xcodegen
+#   cd clients/ios && xcodegen generate
+#   open MapClient.xcodeproj
+#
+# Or just run the simulator tests end-to-end: bin/test-ios
+# See README.md for the full workflow.
+
+name: MapClient
+
+options:
+  bundleIdPrefix: org.maplibre.mlt
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+
+packages:
+  MapLibre:
+    # MapLibre Native iOS SDK, distributed as a Swift package.
+    # 6.27 is the release with MLT decode support — the iOS analogue of the www
+    # client needing a newer maplibre-gl for the MLT decoder.
+    url: https://github.com/maplibre/maplibre-gl-native-distribution
+    from: "6.27.0"
+
+targets:
+  MapClient:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    settings:
+      base:
+        INFOPLIST_FILE: Info.plist
+        PRODUCT_BUNDLE_IDENTIFIER: org.maplibre.mlt.MapClient
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: "0.0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+    dependencies:
+      - package: MapLibre
+        product: MapLibre
+
+  MapClientTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Tests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: org.maplibre.mlt.MapClientTests
+        SWIFT_VERSION: "5.9"
+        # Host the tests in the app so they can render with a real GL context.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/MapClient.app/MapClient
+        BUNDLE_LOADER: $(TEST_HOST)
+    dependencies:
+      - target: MapClient
+      - package: MapLibre
+        product: MapLibre
+
+schemes:
+  MapClient:
+    build:
+      targets:
+        MapClient: all
+        MapClientTests: [test]
+    test:
+      targets:
+        - MapClientTests
+      # The tests read the tileserver base from the environment; bin/test-ios
+      # starts Martin on this address before running them.
+      environmentVariables:
+        MARTIN_BASE: http://127.0.0.1:3000

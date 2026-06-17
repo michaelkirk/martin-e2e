@@ -16,3 +16,10 @@ load_env() {
     export "$key=$val"
   done < "$root/.env"
 }
+
+# Open the Simulator app (booting Xcode's default device) and wait until a
+# simulator is fully booted. macOS only.
+boot_default_sim() {
+  open -a Simulator
+  until xcrun simctl list devices booted | grep -q Booted; do sleep 1; done
+}

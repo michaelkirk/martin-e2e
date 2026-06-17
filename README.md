@@ -16,6 +16,11 @@ bin/start                   start tileserver + www app together (Ctrl-C stops bo
 bin/start-martin            build + run the Martin tileserver
 bin/start-www               build + serve the www app
 bin/test-www                start tileserver, run the Playwright tests
+bin/edit-ios                generate + open the iOS Xcode project (macOS)
+bin/build-ios               build the iOS app for the Simulator (compile check, macOS)
+bin/start-ios               build + install + launch the iOS app in a Simulator (macOS)
+bin/test-ios                start tileserver, run the iOS Simulator decode test (macOS)
+bin/precommit               format the iOS Swift sources (swiftformat)
 .env                        central port config (MARTIN_PORT, WWW_PORT)
 tileserver/
   martin/                   Martin, pinned as a git submodule (upstream main)
@@ -25,6 +30,7 @@ tileserver/
 clients/www/
   index.html                minimal MapLibre app (loads Martin's style; MLT/MVT toggle)
   tests/decode.spec.ts      Playwright decode assertions (serves via http-server)
+clients/ios/                MapLibre Native (iOS/Swift) client + Simulator decode test (macOS)
 ```
 
 ## Quick start

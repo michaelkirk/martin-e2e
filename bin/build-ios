@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+#
+# Build the iOS app for the Simulator — a compile check without launching it.
+#
+# project.yml is the source of truth; this regenerates the .xcodeproj first.
+# Requires macOS + Xcode + xcodegen (`brew install xcodegen`).
+#
+# Build output goes to a repo-local DerivedData dir (clients/ios/build, which is
+# git-ignored) and the full xcodebuild log is teed to clients/ios/build/build.log
+# — so the logs are visible inside the repo instead of the global ~/Library
+# DerivedData.
+#
+# Env:
+#   IOS_SIM_DEST  xcodebuild -destination (default: a generic iOS Simulator)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+IOS_DIR="$ROOT/clients/ios"
+DEST="${IOS_SIM_DEST:-generic/platform=iOS Simulator}"
+DERIVED="$IOS_DIR/build"
+LOG="$DERIVED/build.log"
+
+if [[ "$(uname)" != "Darwin" ]]; then
+  echo "bin/build-ios needs macOS + Xcode (the iOS Simulator); this host is $(uname)." >&2
+  exit 1
+fi
+if ! command -v xcodegen >/dev/null 2>&1; then
+  echo "xcodegen not found — install it with: brew install xcodegen" >&2
+  exit 1
+fi
+
+echo "==> Generating Xcode project (xcodegen)" >&2
+(cd "$IOS_DIR" && xcodegen generate)
+
+mkdir -p "$DERIVED"
+echo "==> Building MapClient ($DEST)" >&2
+echo "    logging to $LOG" >&2
+set -o pipefail
+xcodebuild build \
+  -project "$IOS_DIR/MapClient.xcodeproj" \
+  -scheme MapClient \
+  -destination "$DEST" \
+  -derivedDataPath "$DERIVED" 2>&1 | tee "$LOG"

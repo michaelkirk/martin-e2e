@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#
+# Pre-commit formatting. Currently formats the iOS Swift sources in place with
+# swiftformat (https://github.com/nicklockwood/SwiftFormat).
+#
+# Install: brew install swiftformat
+#
+# Run it before committing, or wire it into .git/hooks/pre-commit.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+if ! command -v swiftformat >/dev/null 2>&1; then
+  echo "swiftformat not found — install it with: brew install swiftformat" >&2
+  exit 1
+fi
+
+echo "==> Formatting iOS Swift sources (swiftformat)" >&2
+exec swiftformat "$ROOT/clients/ios/Sources" "$ROOT/clients/ios/Tests"
