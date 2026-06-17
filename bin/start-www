@@ -2,10 +2,11 @@
 #
 # Build (install deps) and serve the www MapLibre app over local HTTP.
 #
-# Env: WWW_PORT (default 8081)
+# Env: WWW_PORT (default in ../.env)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in .env
 WWW_DIR="$ROOT/clients/www"
 PORT="${WWW_PORT:-8081}"
 

@@ -9,11 +9,14 @@ page just loads `/style/planet` (whose source declares `encoding: "mlt"`) and we
 assert — both visually and via Playwright — that the tiles decode into real
 features.
 
+Ports are configured in one place: [`.env`](.env) (`MARTIN_PORT`, `WWW_PORT`).
+
 ```
 bin/start                   start tileserver + www app together (Ctrl-C stops both)
-bin/start-martin            build + run Martin on :3000
-bin/start-www               build + serve the www app on :8081
+bin/start-martin            build + run the Martin tileserver
+bin/start-www               build + serve the www app
 bin/test-www                start tileserver, run the Playwright tests
+.env                        central port config (MARTIN_PORT, WWW_PORT)
 tileserver/
   martin/                   Martin, pinned as a git submodule (upstream main)
   martin.yaml               serves the PMTiles source + style, convert_to_mlt: auto
@@ -42,13 +45,14 @@ start the www client and drive a real headless Chromium MapLibre map).
 bin/start
 
 # …or run them separately:
-bin/start-martin   # tileserver on :3000
-bin/start-www      # www client on :8081
+bin/start-martin   # tileserver
+bin/start-www      # www client
 ```
 
-Then open <http://localhost:8081/?encoding=mlt> and use the **encoding** dropdown
-to flip between `mlt` and `mvt` — both should render identically. The status bar
-shows the decoded feature count (and any decode error).
+Each script prints the URL it's listening on (ports come from [`.env`](.env)).
+Open the www app's `/?encoding=mlt` and use the **encoding** dropdown to flip
+between `mlt` and `mvt` — both should render identically. The status bar shows
+the decoded feature count (and any decode error).
 
 Useful query params: `base` (tileserver URL), `style` (Martin style id),
 `sourceLayer`, `encoding`.

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Minimal MapLibre web client that decodes MLT tiles served by Martin",
   "scripts": {
-    "start": "http-server . -p 8081 -c-1 --silent",
+    "start": "../../bin/start-www",
     "test": "playwright test"
   },
   "dependencies": {

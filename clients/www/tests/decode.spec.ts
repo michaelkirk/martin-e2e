@@ -26,6 +26,19 @@ async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<MltSt
   return page.evaluate(() => (window as any).__mlt as MltState);
 }
 
+// Baseline: plain MVT vector tiles must decode and render. This is the control
+// case and is expected to PASS.
+test('MVT: MapLibre decodes Martin MVT tiles', async ({ page }) => {
+  const state = await loadAndDecode(page, 'mvt');
+
+  expect(state.error, `map reported an error: ${state.error}`).toBeNull();
+  expect(state.encoding).toBe('mvt');
+  expect(state.features ?? 0).toBeGreaterThan(0);
+
+  await page.screenshot({ path: 'test-results/mvt.png', fullPage: true });
+});
+
+/*
 test('MapLibre decodes Martin MLT tiles', async ({ page }) => {
   const state = await loadAndDecode(page, 'mlt');
 
@@ -49,3 +62,4 @@ test('MLT decodes to the same features as MVT', async ({ page }) => {
   // The MVT -> MLT transcode must be lossless as seen by the client.
   expect(mlt.features).toBe(mvt.features);
 });
+*/

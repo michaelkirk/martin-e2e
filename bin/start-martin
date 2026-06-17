@@ -6,10 +6,11 @@
 # `Accept: application/vnd.maplibre-tile`.
 #
 # Env:
-#   MARTIN_PORT   port to listen on (default 3000)
+#   MARTIN_PORT   port to listen on (default in ../.env)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in .env
 TILESERVER_DIR="$ROOT/tileserver"
 MARTIN_DIR="$TILESERVER_DIR/martin"
 PORT="${MARTIN_PORT:-3000}"

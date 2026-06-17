@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 #
 # Start both servers for local inspection:
-#   - the Martin tileserver (:3000)
-#   - the www MapLibre app (:8081)
+#   - the Martin tileserver
+#   - the www MapLibre app
 #
 # Ctrl-C stops both.
 #
-# Env: MARTIN_PORT (default 3000), WWW_PORT (default 8081)
+# Env: MARTIN_PORT, WWW_PORT (defaults in ../.env)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in .env
 WWW_PORT="${WWW_PORT:-8081}"
 
 pids=()
