@@ -63,6 +63,29 @@ the decoded feature count (and any decode error).
 Useful query params: `base` (tileserver URL), `style` (Martin style id),
 `sourceLayer`, `encoding`.
 
+## Gotchas
+
+Running list of non-obvious things when wiring the clients to Martin:
+
+- **MLT requires an `Accept` header.** Martin serves MVT and only transcodes to
+  MLT for requests with `Accept: application/vnd.maplibre-tile`. MapLibre adds
+  it on neither platform — the www client does it in `transformRequest`, the iOS
+  client in `TileInspectorURLProtocol`.
+- **iOS reads the source `encoding` from the TileJSON, not the style.** MapLibre
+  GL JS honors `encoding: "mlt"` on an inline `tiles` source; MapLibre Native
+  ignores it there and only picks up the encoding from a TileJSON (`vectorEncoding`
+  on the `Tileset`). So the iOS client rewrites the source to a TileJSON `url`
+  (`StyleLoader`) and `TileInspectorURLProtocol` splices `encoding: "mlt"` into
+  that response in MLT mode. An inline source would silently decode MLT bytes as
+  MVT (0 features / decode error).
+- **iOS decode failures are silent.** A failed decode renders an empty map with
+  no error callback (unlike GL JS's `map.on('error')`); the only signal is
+  MapLibre's log. We raise log verbosity and surface error-level logs via
+  `MapLogSink`.
+- **`convert_to_mlt` needs `allow_shared_dict: false`** (in `martin.yaml`), else
+  maplibre-gl fails with "Currently only optional string fields are implemented
+  for a struct."
+
 ## Updating Martin
 
 ```bash
