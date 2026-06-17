@@ -25,18 +25,28 @@ final class DecodeUITests: XCTestCase {
         app.launch()
     }
 
-    // 1. MVT (the default) decodes and the status bar reports a feature count.
+    // Content-Type Martin returns per encoding (proof of what's on the wire).
+    private static let mvtContentType = "application/x-protobuf"
+    private static let mltContentType = "application/vnd.maplibre-tile"
+
+    // 1. MVT (the default) decodes, and the tiles really arrive as MVT.
     func testMVTStatusShowsDecodedFeatures() {
         selectEncoding("mvt")
         XCTAssertGreaterThan(waitForDecodedCount(encoding: "MVT"), 0,
                              "expected decoded MVT features, got none")
+        let type = waitForTileContentType()
+        XCTAssertTrue(type.contains(Self.mvtContentType),
+                      "expected MVT tiles (\(Self.mvtContentType)), got \(type)")
     }
 
-    // 2. MLT decodes and the status bar reports a feature count.
+    // 2. MLT decodes, and the tiles really arrive as MLT — not MVT in disguise.
     func testMLTStatusShowsDecodedFeatures() {
         selectEncoding("mlt")
         XCTAssertGreaterThan(waitForDecodedCount(encoding: "MLT"), 0,
                              "expected decoded MLT features, got none")
+        let type = waitForTileContentType()
+        XCTAssertTrue(type.contains(Self.mltContentType),
+                      "expected MLT tiles (\(Self.mltContentType)), got \(type)")
     }
 
     // 3. The MVT -> MLT transcode is lossless as seen on screen.
@@ -78,5 +88,21 @@ final class DecodeUITests: XCTestCase {
     private func firstInt(in text: String) -> Int {
         let digits = text.drop { !$0.isNumber }.prefix { $0.isNumber }
         return Int(digits) ?? -1
+    }
+
+    /// Wait for the "Received tile Content-Type:" label to report an actual type
+    /// (not the "—" placeholder), then return just the type.
+    private func waitForTileContentType() -> String {
+        let label = app.staticTexts["tileContentType"]
+        XCTAssertTrue(label.waitForExistence(timeout: 10), "tile content-type label not found")
+
+        let recorded = NSPredicate(format: "NOT (label ENDSWITH %@)", "—")
+        expectation(for: recorded, evaluatedWith: label)
+        waitForExpectations(timeout: 30)
+
+        let prefix = "Received tile Content-Type: "
+        return label.label.hasPrefix(prefix)
+            ? String(label.label.dropFirst(prefix.count))
+            : label.label
     }
 }

@@ -9,9 +9,10 @@
     html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
     body { display: flex; flex-direction: column; }
     #bar { height: 40px; display: flex; align-items: center; gap: 14px; padding: 0 12px; box-sizing: border-box; border-bottom: 1px solid #ccc; flex: 0 0 auto; }
-    #statusbar { display: flex; align-items: center; padding: 6px 12px; box-sizing: border-box; border-bottom: 1px solid #ccc; flex: 0 0 auto; }
+    #statusbar { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 12px; box-sizing: border-box; border-bottom: 1px solid #ccc; flex: 0 0 auto; }
     #map { flex: 1 1 auto; min-height: 0; }
     #status { font-family: ui-monospace, monospace; }
+    #tileType { font-family: ui-monospace, monospace; color: #555; }
     #encoding { display: inline-flex; align-items: center; gap: 12px; }
     #encoding label { font-family: ui-monospace, monospace; }
     #zoom { font-family: ui-monospace, monospace; margin-left: auto; }
@@ -32,6 +33,7 @@
   </div>
   <div id="statusbar">
     <span id="status">loading…</span>
+    <span id="tileType">Received tile Content-Type: —</span>
   </div>
   <div id="map"></div>
 
@@ -60,7 +62,21 @@
     }
 
     // Automation hook: Playwright waits on window.__mlt.ready and asserts on it.
-    window.__mlt = { ready: false, error: null, encoding, styleId, sourceLayer, features: null };
+    window.__mlt = { ready: false, error: null, encoding, styleId, sourceLayer, features: null, tileContentType: null };
+
+    // Record what Martin actually returns for a tile in this encoding — proof of
+    // MVT (application/x-protobuf) vs MLT (application/vnd.maplibre-tile) on the
+    // wire. Probes a tile with the same Accept header the map uses (see
+    // transformRequest below), so it matches what MapLibre receives.
+    async function recordTileContentType(src, enc) {
+      const tpl = (src.tiles && src.tiles[0]) || '';
+      const probeUrl = tpl.replace('{z}', '0').replace('{x}', '0').replace('{y}', '0');
+      const headers = enc === 'mlt' ? { Accept: 'application/vnd.maplibre-tile' } : {};
+      const res = await fetch(probeUrl, { headers });
+      const ct = res.headers.get('content-type');
+      window.__mlt.tileContentType = ct;
+      document.getElementById('tileType').textContent = 'Received tile Content-Type: ' + (ct || '—');
+    }
     const setStatus = (txt, cls) => {
       const el = document.getElementById('status');
       el.textContent = txt;
@@ -87,6 +103,9 @@
         }
       }
       if (!vectorSourceId) throw new Error('no vector source in style');
+
+      // Surface the actual tile Content-Type before rendering.
+      await recordTileContentType(style.sources[vectorSourceId], encoding);
 
       const map = new maplibregl.Map({
         container: 'map',

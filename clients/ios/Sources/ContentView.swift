@@ -5,6 +5,7 @@ import SwiftUI
 /// UI).
 struct ContentView: View {
     @StateObject private var model = MapModel()
+    @ObservedObject private var inspector = TileInspector.shared
     @State private var encoding: Encoding = .mvt
     @State private var styleURL: URL?
 
@@ -39,6 +40,15 @@ struct ContentView: View {
                 .font(.system(.footnote, design: .monospaced))
                 .foregroundColor(statusColor)
                 .accessibilityIdentifier("status")
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color(.secondarySystemBackground))
+
+            Text("Received tile Content-Type: \(inspector.tileContentType ?? "—")")
+                .font(.system(.footnote, design: .monospaced))
+                .foregroundColor(.secondary)
+                .accessibilityIdentifier("tileContentType")
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -107,6 +117,9 @@ struct ContentView: View {
 
     private func loadStyle() async {
         model.status = .loading
+        // Clear the last observed Content-Type so the label reflects the tiles
+        // fetched for the newly selected encoding.
+        inspector.reset()
         do {
             styleURL = try await StyleLoader.localStyleURL(encoding: encoding)
         } catch {

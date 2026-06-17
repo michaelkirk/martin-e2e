@@ -10,7 +10,12 @@ type MltState = {
   error: string | null;
   encoding: string;
   features: number | null;
+  tileContentType: string | null;
 };
+
+// Content-Type Martin returns per encoding — proof of what's actually on the wire.
+const MVT_CONTENT_TYPE = 'application/x-protobuf';
+const MLT_CONTENT_TYPE = 'application/vnd.maplibre-tile';
 
 /** Load the www client with a given encoding and return the decode result. */
 async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<MltState> {
@@ -41,6 +46,8 @@ test('MVT: MapLibre decodes Martin MVT tiles', async ({ page }) => {
   expect(state.error, `map reported an error: ${state.error}`).toBeNull();
   expect(state.encoding).toBe('mvt');
   expect(state.features ?? 0).toBeGreaterThan(0);
+  // The tiles must actually arrive as MVT.
+  expect(state.tileContentType).toContain(MVT_CONTENT_TYPE);
 
   await page.screenshot({ path: 'test-results/mvt.png', fullPage: true });
 });
@@ -53,6 +60,8 @@ test('MapLibre decodes Martin MLT tiles', async ({ page }) => {
   // A non-zero feature count proves the MLT bytes were decoded into real
   // features by MapLibre's own MLT pipeline.
   expect(state.features ?? 0).toBeGreaterThan(0);
+  // The tiles must actually arrive as MLT, not MVT in disguise.
+  expect(state.tileContentType).toContain(MLT_CONTENT_TYPE);
 
   await page.screenshot({ path: 'test-results/mlt.png', fullPage: true });
 });
