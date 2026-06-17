@@ -2,10 +2,12 @@ import { expect, test, type Page } from '@playwright/test';
 
 // Base URL of the running Martin tileserver (started by bin/test-www).
 const MARTIN_URL = process.env.MARTIN_URL || 'http://localhost:3000';
-const STYLE = process.env.MLT_STYLE || 'planet';
-const SOURCE_LAYER = process.env.MLT_SOURCE_LAYER || 'water';
+const STYLE = process.env.MARTIN_STYLE || 'planet';
+const SOURCE_LAYER = process.env.MARTIN_SOURCE_LAYER || 'water';
 
-type MltState = {
+// Tile decode state surfaced by the www client. Encoding-neutral: the same
+// shape is populated for both MLT and MVT (mirrors window.__tileState).
+type TileState = {
   ready: boolean;
   error: string | null;
   encoding: string;
@@ -18,7 +20,7 @@ const MVT_CONTENT_TYPE = 'application/x-protobuf';
 const MLT_CONTENT_TYPE = 'application/vnd.maplibre-tile';
 
 /** Load the www client with a given encoding and return the decode result. */
-async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<MltState> {
+async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<TileState> {
   const url =
     `/?base=${encodeURIComponent(MARTIN_URL)}` +
     `&style=${encodeURIComponent(STYLE)}` +
@@ -29,13 +31,13 @@ async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<MltSt
   // fails the test immediately instead of waiting out the timeout.
   await page.waitForFunction(
     () => {
-      const s = (window as any).__mlt;
+      const s = (window as any).__tileState;
       return s?.ready === true || s?.error != null;
     },
     null,
     { timeout: 30_000 },
   );
-  return page.evaluate(() => (window as any).__mlt as MltState);
+  return page.evaluate(() => (window as any).__tileState as TileState);
 }
 
 // Baseline: plain MVT vector tiles must decode and render. This is the control
