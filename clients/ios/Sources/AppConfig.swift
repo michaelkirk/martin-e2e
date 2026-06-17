@@ -34,8 +34,9 @@ enum AppConfig {
         ProcessInfo.processInfo.environment["MARTIN_BASE"] ?? "http://127.0.0.1:3000"
     }
 
-    /// Martin style id, served at `/style/<id>`.
-    static let styleId = "planet"
+    /// Martin style id, served at `/style/<id>`. Distinct from the vector
+    /// *source* id ("planet"): the style is "my-style".
+    static let styleId = "my-style"
 
     /// Source layer asserted on by the decode test (matches the www client).
     static let sourceLayer = "water"

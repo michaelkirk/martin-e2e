@@ -45,7 +45,7 @@
     const params = new URLSearchParams(location.search);
     const base = (params.get('base') || 'http://localhost:3000').replace(/\/+$/, '');
     const encoding = params.get('encoding') || 'mlt';
-    const styleId = params.get('style') || 'planet';
+    const styleId = 'my-style';
     const sourceLayer = params.get('sourceLayer') || 'water';
     const styleUrl = `${base}/style/${styleId}`;
 
@@ -70,7 +70,14 @@
     // wire. Probes a tile with the same Accept header the map uses (see
     // transformRequest below), so it matches what MapLibre receives.
     async function recordTileContentType(src, enc) {
-      const tpl = (src.tiles && src.tiles[0]) || '';
+      // The source references its tiles via a TileJSON `url` (Martin expands it
+      // to absolute), so resolve that to get the tile URL template. Fall back to
+      // an inline `tiles` array if one is ever present.
+      let tpl = (src.tiles && src.tiles[0]) || '';
+      if (!tpl && src.url) {
+        const tj = await (await fetch(src.url)).json();
+        tpl = (tj.tiles && tj.tiles[0]) || '';
+      }
       const probeUrl = tpl.replace('{z}', '0').replace('{x}', '0').replace('{y}', '0');
       const headers = enc === 'mlt' ? { Accept: 'application/vnd.maplibre-tile' } : {};
       const res = await fetch(probeUrl, { headers });

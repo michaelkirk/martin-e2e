@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 // Base URL of the running Martin tileserver (started by bin/test-www).
 const MARTIN_URL = process.env.MARTIN_URL || 'http://localhost:3000';
-const STYLE = process.env.MARTIN_STYLE || 'planet';
+const STYLE = process.env.MARTIN_STYLE || 'my-style';
 const SOURCE_LAYER = process.env.MARTIN_SOURCE_LAYER || 'water';
 
 // Tile decode state surfaced by the www client. Encoding-neutral: the same

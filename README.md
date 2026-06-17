@@ -5,7 +5,7 @@ End-to-end check that a **MapLibre web client can actually decode MLT
 
 Martin is given a PMTiles archive containing **MVT** tiles and transcodes them
 to **MLT** on the fly. Martin also serves the **map style**; the MapLibre GL JS
-page just loads `/style/planet` (whose source declares `encoding: "mlt"`) and we
+page just loads `/style/my-style` (whose source declares `encoding: "mlt"`) and we
 assert — both visually and via Playwright — that the tiles decode into real
 features.
 
@@ -24,9 +24,9 @@ bin/precommit               format the iOS Swift sources (swiftformat)
 .env                        central port config (MARTIN_PORT, WWW_PORT)
 tileserver/
   martin/                   Martin, pinned as a git submodule (upstream main)
-  martin.yaml               serves the PMTiles source + style, convert_to_mlt: auto
+  martin.yaml               serves the PMTiles source + styles/ dir, convert_to_mlt on
   data/planet.pmtiles       MVT fixture, OpenMapTiles schema (input data)
-  styles/planet.json        map style served at /style/planet
+  styles/my-style.json      map style served at /style/my-style (source id: planet)
 clients/www/
   index.html                minimal MapLibre app (loads Martin's style; MLT/MVT toggle)
   tests/decode.spec.ts      Playwright decode assertions (serves via http-server)
@@ -60,8 +60,8 @@ Open the www app's `/?encoding=mlt` and use the **encoding** dropdown to flip
 between `mlt` and `mvt` — both should render identically. The status bar shows
 the decoded feature count (and any decode error).
 
-Useful query params: `base` (tileserver URL), `style` (Martin style id),
-`sourceLayer`, `encoding`.
+Useful query params: `base` (tileserver URL), `sourceLayer`, `encoding`.
+(The style is fixed to `my-style`.)
 
 ## Gotchas
 
@@ -71,13 +71,14 @@ Running list of non-obvious things when wiring the clients to Martin:
   MLT for requests with `Accept: application/vnd.maplibre-tile`. MapLibre adds
   it on neither platform — the www client does it in `transformRequest`, the iOS
   client in `TileInspectorURLProtocol`.
-- **iOS reads the source `encoding` from the TileJSON, not the style.** MapLibre
-  GL JS honors `encoding: "mlt"` on an inline `tiles` source; MapLibre Native
-  ignores it there and only picks up the encoding from a TileJSON (`vectorEncoding`
-  on the `Tileset`). So the iOS client rewrites the source to a TileJSON `url`
-  (`StyleLoader`) and `TileInspectorURLProtocol` splices `encoding: "mlt"` into
-  that response in MLT mode. An inline source would silently decode MLT bytes as
-  MVT (0 features / decode error).
+- **iOS reads the source `encoding` only from the TileJSON, not the style.**
+  MapLibre GL JS honors `encoding: "mlt"` on the style source; MapLibre Native
+  ignores it there and reads `vectorEncoding` only from the TileJSON the source's
+  `url` points at. The style (`my-style.json`) therefore references the source by
+  `url` so a TileJSON is actually fetched. But **Martin's TileJSON does not
+  advertise `encoding`** (verified — it's built from the PMTiles metadata), so
+  the iOS client must add `encoding: "mlt"` to that TileJSON response itself,
+  otherwise it silently decodes MLT bytes as MVT (0 features / decode error).
 - **iOS decode failures are silent.** A failed decode renders an empty map with
   no error callback (unlike GL JS's `map.on('error')`); the only signal is
   MapLibre's log. We raise log verbosity and surface error-level logs via
