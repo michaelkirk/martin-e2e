@@ -17,9 +17,12 @@ Sources/
   MapClientApp.swift  @main SwiftUI entry point
   ContentView.swift   encoding toggle + status row above the map
   MapLibreView.swift  UIViewRepresentable wrapping MLNMapView; reports decode status
+  MapModel.swift      observable zoom/status state + zoom controls
+  StyleLoader.swift   fetches Martin's style, strips `encoding` for MVT
   AppConfig.swift     tileserver base URL (127.0.0.1:3000), style id, source layer
-Tests/
-  MLTDecodeTests.swift  XCTest decode check (the iOS analogue of decode.spec.ts)
+UITests/
+  DecodeUITests.swift  XCUITest that drives the app + asserts the status bar
+                       (the iOS analogue of decode.spec.ts)
 ```
 
 ## Prerequisites (macOS)
@@ -64,10 +67,10 @@ one before running.
 bin/test-ios                 # starts Martin, generates the project, runs xcodebuild test
 ```
 
-This mirrors `bin/test-www`: it boots the tileserver, then runs
-`MLTDecodeTests` against an iOS Simulator destination (override with
-`IOS_SIM_DEST=...`), asserting the map decodes real features from the `water`
-source layer.
+This mirrors `bin/test-www`: it boots the tileserver, then runs `DecodeUITests`
+in an iOS Simulator. Like the www Playwright tests, these drive the *real app* —
+tapping the encoding control and asserting the on-screen status bar — rather
+than re-implementing the decode pipeline.
 
 ## Notes / TODO(mac)
 
@@ -75,6 +78,3 @@ source layer.
   `maplibre-gl-native-distribution` to `from: 6.27.0` (the release with MLT
   decode support). Confirm on a Mac that it decodes Martin's tiles — the same
   lesson as the www client needing a newer maplibre-gl.
-- **MVT vs MLT toggle:** the UI has an `mlt`/`mvt` switch, but both currently
-  load the same Martin style (which declares `encoding: "mlt"`). Wire the
-  negotiation through once the MapLibre Native path is settled.

@@ -44,34 +44,30 @@ targets:
       - package: MapLibre
         product: MapLibre
 
-  MapClientTests:
-    type: bundle.unit-test
+  MapClientUITests:
+    type: bundle.ui-testing
     platform: iOS
     sources:
-      - Tests
+      - UITests
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: org.maplibre.mlt.MapClientTests
+        PRODUCT_BUNDLE_IDENTIFIER: org.maplibre.mlt.MapClientUITests
         SWIFT_VERSION: "5.9"
-        # Host the tests in the app so they can render with a real GL context.
-        TEST_HOST: $(BUILT_PRODUCTS_DIR)/MapClient.app/MapClient
-        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_TARGET_NAME: MapClient
     dependencies:
       - target: MapClient
-      - package: MapLibre
-        product: MapLibre
 
 schemes:
   MapClient:
     build:
       targets:
         MapClient: all
-        MapClientTests: [test]
+        MapClientUITests: [test]
     test:
       targets:
-        - MapClientTests
-      # The tests read the tileserver base from the environment; bin/test-ios
-      # starts Martin on this address before running them.
+        - MapClientUITests
+      # The UI tests forward this base into the app's launch environment;
+      # bin/test-ios starts Martin on this address before running them.
       environmentVariables:
         MARTIN_BASE: http://127.0.0.1:3000

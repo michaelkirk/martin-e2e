@@ -44,7 +44,7 @@ struct MapLibreView: UIViewRepresentable {
             self.model = model
         }
 
-        func mapView(_: MLNMapView, didFinishLoadingStyle _: MLNStyle) {
+        func mapView(_: MLNMapView, didFinishLoading _: MLNStyle) {
             DispatchQueue.main.async { self.model.status = .loading }
         }
 

@@ -10,19 +10,35 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
-                Text("encoding").font(.subheadline)
-                Picker("encoding", selection: $encoding) {
-                    ForEach(Encoding.allCases) { Text($0.rawValue).tag($0) }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Text("style:").font(.subheadline)
+                    Link(AppConfig.martinStyleURL.absoluteString,
+                         destination: AppConfig.martinStyleURL)
+                        .font(.system(.subheadline, design: .monospaced))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .accessibilityIdentifier("style")
+                    Spacer()
                 }
-                .pickerStyle(.segmented)
-                .fixedSize()
-                Spacer()
+                HStack(spacing: 12) {
+                    Text("encoding").font(.subheadline)
+                    Picker("encoding", selection: $encoding) {
+                        ForEach(Encoding.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityIdentifier("encoding")
+                    Spacer()
+                }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
 
-            statusRow
+            Text(statusText)
+                .font(.system(.footnote, design: .monospaced))
+                .foregroundColor(statusColor)
+                .accessibilityIdentifier("status")
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -70,18 +86,22 @@ struct ContentView: View {
             .frame(width: 44, height: 44)
     }
 
-    @ViewBuilder private var statusRow: some View {
+    private var statusText: String {
         switch model.status {
         case .loading:
-            Text("loading…").font(.system(.footnote, design: .monospaced))
+            return "loading…"
         case let .ready(count):
-            Text("ok — decoded \(count) \(encoding.rawValue.uppercased()) '\(AppConfig.sourceLayer)' features")
-                .font(.system(.footnote, design: .monospaced))
-                .foregroundColor(.green)
+            return "ok — decoded \(count) \(encoding.rawValue.uppercased()) '\(AppConfig.sourceLayer)' features"
         case let .error(message):
-            Text("error: \(message)")
-                .font(.system(.footnote, design: .monospaced))
-                .foregroundColor(.red)
+            return "error: \(message)"
+        }
+    }
+
+    private var statusColor: Color {
+        switch model.status {
+        case .loading: return .primary
+        case .ready: return .green
+        case .error: return .red
         }
     }
 
