@@ -23,6 +23,7 @@ source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT lives in .env
 MARTIN_PORT="${MARTIN_PORT:-3000}"
 MARTIN_URL="http://127.0.0.1:${MARTIN_PORT}"
 IOS_DIR="$ROOT/clients/ios"
+DERIVED="$IOS_DIR/build"   # repo-local DerivedData, shared with build-ios/start-ios
 
 if [[ "$(uname)" != "Darwin" ]]; then
   echo "bin/test-ios needs macOS + Xcode (the iOS Simulator); this host is $(uname)." >&2
@@ -74,4 +75,5 @@ xcodebuild test \
   -project "$IOS_DIR/MapClient.xcodeproj" \
   -scheme MapClient \
   -destination "id=$UDID" \
+  -derivedDataPath "$DERIVED" \
   MARTIN_BASE="$MARTIN_URL"
