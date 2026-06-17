@@ -57,7 +57,6 @@ test('MapLibre decodes Martin MLT tiles', async ({ page }) => {
   await page.screenshot({ path: 'test-results/mlt.png', fullPage: true });
 });
 
-/*
 test('MLT decodes to the same features as MVT', async ({ page }) => {
   const mvt = await loadAndDecode(page, 'mvt');
   expect(mvt.error, `MVT map reported an error: ${mvt.error}`).toBeNull();
@@ -69,4 +68,3 @@ test('MLT decodes to the same features as MVT', async ({ page }) => {
   // The MVT -> MLT transcode must be lossless as seen by the client.
   expect(mlt.features).toBe(mvt.features);
 });
-*/
