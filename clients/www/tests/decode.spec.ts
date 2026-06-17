@@ -20,9 +20,16 @@ async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<MltSt
     `&sourceLayer=${encodeURIComponent(SOURCE_LAYER)}` +
     `&encoding=${encoding}`;
   await page.goto(url);
-  await page.waitForFunction(() => (window as any).__mlt?.ready === true, null, {
-    timeout: 30_000,
-  });
+  // Resolve as soon as the map is ready OR reports an error, so an error status
+  // fails the test immediately instead of waiting out the timeout.
+  await page.waitForFunction(
+    () => {
+      const s = (window as any).__mlt;
+      return s?.ready === true || s?.error != null;
+    },
+    null,
+    { timeout: 30_000 },
+  );
   return page.evaluate(() => (window as any).__mlt as MltState);
 }
 
