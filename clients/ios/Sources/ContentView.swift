@@ -81,7 +81,13 @@ struct ContentView: View {
     private var mapArea: some View {
         ZStack(alignment: .bottomTrailing) {
             if let styleURL {
+                // `.id(encoding)` ties the map view's identity to the encoding,
+                // so switching encoding tears down the old MLNMapView and builds
+                // a fresh one — guaranteeing every tile in the viewport is
+                // re-downloaded for the new encoding rather than reusing what the
+                // previous map already had.
                 MapLibreView(styleURL: styleURL, model: model)
+                    .id(encoding)
                     .ignoresSafeArea(edges: .bottom)
             } else {
                 Color(.systemBackground)
@@ -134,6 +140,13 @@ struct ContentView: View {
     }
 
     private func loadStyle() async {
+        // Drop the current style so the `if let styleURL` map view is removed
+        // before the new one is built. Together with `.id(encoding)` this tears
+        // the old MLNMapView down and stands a fresh one up for the new encoding,
+        // which (with the ambient cache disabled in MapClientApp) re-downloads
+        // every tile in the viewport rather than reusing the previous map's.
+        styleURL = nil
+
         model.status = .loading
         // Clear the last observed Content-Type so the label reflects the tiles
         // fetched for the newly selected encoding.
