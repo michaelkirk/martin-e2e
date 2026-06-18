@@ -1,7 +1,10 @@
-[submodule "tileserver/martin"]
-	path = tileserver/martin
+[submodule "tileserver/vendor/martin"]
+	path = tileserver/vendor/martin
 	url = https://github.com/maplibre/martin.git
 	branch = main
-[submodule "tileserver/maplibre-tile-spec"]
-	path = tileserver/maplibre-tile-spec
+[submodule "tileserver/vendor/maplibre-tile-spec"]
+	path = tileserver/vendor/maplibre-tile-spec
 	url = https://github.com/maplibre/maplibre-tile-spec
+[submodule "clients/ios/vendor/maplibre-native"]
+	path = clients/ios/vendor/maplibre-native
+	url = https://github.com/maplibre/maplibre-native

@@ -2,6 +2,9 @@
 *.xcodeproj
 *.xcworkspace
 
+# Locally-built MapLibre framework (produced by bin/build-maplibre-native)
+LocalMapLibre/MapLibre.xcframework/
+
 # Xcode / SwiftPM build artifacts
 DerivedData/
 build/

@@ -19,11 +19,15 @@ options:
 
 packages:
   MapLibre:
-    # MapLibre Native iOS SDK, distributed as a Swift package.
-    # 6.27 is the release with MLT decode support — the iOS analogue of the www
-    # client needing a newer maplibre-gl for the MLT decoder.
-    url: https://github.com/maplibre/maplibre-gl-native-distribution
-    from: "6.27.0"
+    # Use source or published build?
+
+    # Option 1: from local source
+    # rebuild with bin/build-maplibre-native
+    path: LocalMapLibre
+
+    # Option 2: published build
+    # url: https://github.com/maplibre/maplibre-gl-native-distribution
+    # from: "6.27.0"
 
 targets:
   MapClient:

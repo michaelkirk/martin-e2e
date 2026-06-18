@@ -1,15 +1,10 @@
 # mlt-e2e
 
-End-to-end check that a **MapLibre web client can actually decode MLT
+End-to-end check that MapLibre clients (web and native) can actually decode MLT
 (MapLibre Tiles) produced by [Martin](https://github.com/maplibre/martin)**.
 
 Martin is given a PMTiles archive containing **MVT** tiles and transcodes them
-to **MLT** on the fly. Martin also serves the **map styles**; per the encoding
-toggle the MapLibre GL JS page loads `/style/mlt-style` (whose source declares
-`encoding: "mlt"`) or `/style/mvt-style`, and we assert — both visually and via
-Playwright — that the tiles decode into real features.
-
-Ports are configured in one place: [`.env`](.env) (`MARTIN_PORT`, `WWW_PORT`).
+to **MLT** on the fly.
 
 ```
 bin/start                   start tileserver + www app together (Ctrl-C stops both)
@@ -38,25 +33,10 @@ clients/ios/                MapLibre Native (iOS/Swift) client + Simulator decod
 ## Quick start
 
 ```bash
-git submodule update --init --recursive   # fetch Martin
+git submodule update --init --recursive
 # spins up tileserver and runs UI tests
 bin/test-www
 ```
-
-`bin/test-www` builds Martin, starts it, then runs the Playwright tests (which
-start the www client and drive a real headless Chromium MapLibre map).
-
-## Inspect it by hand
-
-```bash
-# both servers in one terminal (Ctrl-C stops both)
-bin/start
-
-# …or run them separately:
-bin/start-martin   # tileserver
-bin/start-www      # www client
-```
-
 ## Gotchas
 
 Running list of non-obvious things when wiring the clients to Martin:
@@ -80,11 +60,3 @@ Running list of non-obvious things when wiring the clients to Martin:
 - **`convert_to_mlt` needs `allow_shared_dict: false`** (in `martin.yaml`), else
   maplibre-gl fails with "Currently only optional string fields are implemented
   for a struct."
-
-## Updating Martin
-
-```bash
-git -C tileserver/martin fetch origin
-git -C tileserver/martin checkout <commit-or-branch>
-git add tileserver/martin && git commit -m "bump martin"
-```

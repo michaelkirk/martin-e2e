@@ -33,7 +33,7 @@ if ! command -v xcodegen >/dev/null 2>&1; then
   echo "xcodegen not found — install it with: brew install xcodegen" >&2
   exit 1
 fi
-if [[ ! -f "$ROOT/tileserver/martin/Cargo.toml" ]]; then
+if [[ ! -f "$ROOT/tileserver/vendor/martin/Cargo.toml" ]]; then
   echo "Martin submodule missing; initializing…" >&2
   git -C "$ROOT" submodule update --init --recursive
 fi

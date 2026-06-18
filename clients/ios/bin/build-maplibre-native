@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+#
+# Build the MapLibre Native iOS XCFramework from the `maplibre-native` submodule
+# and unpack it to clients/ios/LocalMapLibre/MapLibre.xcframework, which the
+# LocalMapLibre Swift package consumes (selected via `path: LocalMapLibre` in
+# project.yml).
+#
+# Usage:
+#   bin/build-maplibre-native                              # metal, fastbuild
+#   bin/build-maplibre-native --compilation_mode=opt --copt=-Oz
+#
+# Extra args are forwarded to `bazel build`.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+IOS_DIR="$(dirname "$SCRIPT_DIR")"          # clients/ios
+MLN_DIR="$IOS_DIR/vendor/maplibre-native"   # git submodule
+DEST_DIR="$IOS_DIR/LocalMapLibre"           # local Swift package
+DEST="$DEST_DIR/MapLibre.xcframework"
+
+if [[ ! -d "$MLN_DIR" ]]; then
+    echo "error: submodule not found at $MLN_DIR" >&2
+    echo "       run: git submodule update --init clients/ios/maplibre-native" >&2
+    exit 1
+fi
+
+cd "$MLN_DIR"
+
+# The simulator slice references Metal symbols (_MTLTensorDomain, _MTLIOErrorDomain)
+# that are present in the device SDK but absent from the iOS Simulator SDK on
+# Xcode 26. Weak-resolve them so the simulator slice links. They are unused on
+# simulator, so resolving them to null is safe. See bin/README / upstream issue.
+bazel build //platform/ios:MapLibre.dynamic \
+    --//:renderer=metal \
+    --linkopt=-Wl,-U,_MTLTensorDomain \
+    --linkopt=-Wl,-U,_MTLIOErrorDomain \
+    "$@"
+
+ZIP="$(bazel info bazel-bin)/platform/ios/MapLibre.dynamic.xcframework.zip"
+
+rm -rf "$DEST"
+unzip -oq "$ZIP" -d "$DEST_DIR"
+
+echo
+echo "Built $DEST"
+echo "  slices: $(ls "$DEST" | grep -v Info.plist | tr '\n' ' ')"
+echo "Ensure project.yml uses 'path: LocalMapLibre', then run 'xcodegen generate'."

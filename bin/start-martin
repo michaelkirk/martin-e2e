@@ -13,7 +13,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in .env
 TILESERVER_DIR="$ROOT/tileserver"
-MARTIN_DIR="$TILESERVER_DIR/martin"
+MARTIN_DIR="$TILESERVER_DIR/vendor/martin"
 PORT="${MARTIN_PORT:-3000}"
 
 if [[ ! -f "$MARTIN_DIR/Cargo.toml" ]]; then

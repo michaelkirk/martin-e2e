@@ -4,4 +4,4 @@ playwright-report/
 clients/www/test-results/
 clients/www/playwright-report/
 # Martin build artifacts (the submodule has its own target/).
-tileserver/martin/target/
+tileserver/vendor/martin/target/

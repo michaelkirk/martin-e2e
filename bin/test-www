@@ -19,7 +19,7 @@ MARTIN_PORT="${MARTIN_PORT:-3000}"
 WWW_PORT="${WWW_PORT:-8081}"
 MARTIN_URL="http://localhost:${MARTIN_PORT}"
 
-if [[ ! -f "$ROOT/tileserver/martin/Cargo.toml" ]]; then
+if [[ ! -f "$ROOT/tileserver/vendor/martin/Cargo.toml" ]]; then
   echo "Martin submodule missing; initializing…" >&2
   git -C "$ROOT" submodule update --init --recursive
 fi
