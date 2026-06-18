@@ -7,6 +7,10 @@ import SwiftUI
 /// and the current zoom back through `MapModel`.
 struct MapLibreView: UIViewRepresentable {
     let styleURL: URL
+    /// The tile encoding this map view serves. A fresh `MapLibreView` is built
+    /// per encoding (see `ContentView`), so the value is fixed for the view's
+    /// lifetime and used to negotiate the matching tile `Accept` header.
+    let encoding: Encoding
     @ObservedObject var model: MapModel
 
     func makeCoordinator() -> Coordinator {
@@ -20,26 +24,23 @@ struct MapLibreView: UIViewRepresentable {
         // Match the www client's initial camera (whole world, zoom 1).
         mapView.setCenter(CLLocationCoordinate2D(latitude: 20, longitude: 0),
                           zoomLevel: 1, animated: false)
+        // Point the tile request path at this encoding before the style loads,
+        // so the matching Accept header is injected from the first tile fetch
+        // (MapLibre Native won't add it on its own).
+        TileInspectorURLProtocol.requestedEncoding = encoding
         mapView.styleURL = styleURL
-        context.coordinator.appliedStyleURL = styleURL
         model.mapView = mapView
         return mapView
     }
 
-    func updateUIView(_ mapView: MLNMapView, context: Context) {
-        // Only reload when the desired style actually changed. We compare against
-        // the URL we last applied — NOT mapView.styleURL, which MapLibre returns
-        // in a normalized form, so that comparison would never match and we'd
-        // reload (and reset status to .loading) on every SwiftUI update.
-        guard context.coordinator.appliedStyleURL != styleURL else { return }
-        context.coordinator.appliedStyleURL = styleURL
-        mapView.styleURL = styleURL
-        DispatchQueue.main.async { self.model.status = .loading }
+    func updateUIView(_: MLNMapView, context _: Context) {
+        // The map view's identity is tied to `styleURL` (via `.id` in
+        // ContentView), so switching encoding rebuilds the view through
+        // makeUIView rather than mutating it here — nothing to update in place.
     }
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
         let model: MapModel
-        var appliedStyleURL: URL?
         init(model: MapModel) {
             self.model = model
         }

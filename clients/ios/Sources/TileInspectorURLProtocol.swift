@@ -20,10 +20,10 @@ final class TileInspectorURLProtocol: URLProtocol, URLSessionDataDelegate {
     private var session: URLSession?
     private var dataTask: URLSessionDataTask?
 
-    /// The tile encoding the app currently wants. Set by `ContentView` when it
-    /// (re)loads the style; read in `startLoading` to inject the matching
-    /// `Accept` header. This is the iOS counterpart to the www client choosing
-    /// the encoding in its `transformRequest`.
+    /// The tile encoding the app currently wants. Set by `MapLibreView` as each
+    /// map view is built (one per encoding); read in `startLoading` to inject the
+    /// matching `Accept` header. This is the iOS counterpart to the www client
+    /// choosing the encoding in its `transformRequest`.
     static var requestedEncoding: Encoding = .mvt
 
     /// Install on MapLibre's network stack. Call once at launch, before any map.

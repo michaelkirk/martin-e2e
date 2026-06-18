@@ -81,13 +81,15 @@ struct ContentView: View {
     private var mapArea: some View {
         ZStack(alignment: .bottomTrailing) {
             if let styleURL {
-                // `.id(encoding)` ties the map view's identity to the encoding,
-                // so switching encoding tears down the old MLNMapView and builds
-                // a fresh one — guaranteeing every tile in the viewport is
-                // re-downloaded for the new encoding rather than reusing what the
-                // previous map already had.
-                MapLibreView(styleURL: styleURL, model: model)
-                    .id(encoding)
+                // Tie the map view's identity to the loaded style: when a new
+                // encoding's style finishes loading, `styleURL` changes and
+                // SwiftUI tears down the old MLNMapView and builds a fresh one
+                // (see MapLibreView.makeUIView), re-downloading every tile in the
+                // viewport for the new encoding. Keyed on `styleURL` rather than
+                // `encoding` so the rebuild happens only once the matching style
+                // is ready — `encoding` flips on tap, before the style loads.
+                MapLibreView(styleURL: styleURL, encoding: encoding, model: model)
+                    .id(styleURL)
                     .ignoresSafeArea(edges: .bottom)
             } else {
                 Color(.systemBackground)
@@ -140,23 +142,12 @@ struct ContentView: View {
     }
 
     private func loadStyle() async {
-        // Drop the current style so the `if let styleURL` map view is removed
-        // before the new one is built. Together with `.id(encoding)` this tears
-        // the old MLNMapView down and stands a fresh one up for the new encoding,
-        // which (with the ambient cache disabled in MapClientApp) re-downloads
-        // every tile in the viewport rather than reusing the previous map's.
-        styleURL = nil
-
         model.status = .loading
         // Clear the last observed Content-Type so the label reflects the tiles
         // fetched for the newly selected encoding.
         inspector.reset()
         // Discard any decode error captured while the previous encoding loaded.
         MapLogSink.shared.reset()
-        // Tell the tile request path which encoding to negotiate, so it injects
-        // the matching Accept header (MapLibre Native won't on its own). Set
-        // before the map starts fetching tiles for this encoding.
-        TileInspectorURLProtocol.requestedEncoding = encoding
         do {
             let loaded = try await StyleLoader.load(encoding: encoding)
             styleURL = loaded.fileURL
