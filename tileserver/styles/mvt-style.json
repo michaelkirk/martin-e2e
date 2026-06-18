@@ -1,0 +1,19 @@
+{
+  "version": 8,
+  "name": "Tile Test Style (MVT)",
+  "sources": {
+    "planet-mvt": {
+      "type": "vector",
+      "url": "/planet-mvt",
+      "minzoom": 0,
+      "maxzoom": 1
+    }
+  },
+  "layers": [
+    { "id": "bg", "type": "background", "paint": { "background-color": "#a8d0f0" } },
+    { "id": "landcover", "type": "fill", "source": "planet-mvt", "source-layer": "landcover", "paint": { "fill-color": "#e6ecd8" } },
+    { "id": "water", "type": "fill", "source": "planet-mvt", "source-layer": "water", "paint": { "fill-color": "#9ecbf0" } },
+    { "id": "boundary", "type": "line", "source": "planet-mvt", "source-layer": "boundary", "paint": { "line-color": "#888888", "line-width": 0.6, "line-dasharray": [3, 2] } },
+    { "id": "place", "type": "circle", "source": "planet-mvt", "source-layer": "place", "paint": { "circle-radius": 2.5, "circle-color": "#c0392b", "circle-stroke-width": 1, "circle-stroke-color": "#ffffff" } }
+  ]
+}

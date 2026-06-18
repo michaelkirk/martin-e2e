@@ -13,10 +13,20 @@ struct ContentView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 12) {
+                    Text("encoding").font(.subheadline)
+                    Picker("encoding", selection: $encoding) {
+                        ForEach(Encoding.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityIdentifier("encoding")
+                    Spacer()
+                }
                 HStack(spacing: 6) {
                     Text("style:").font(.subheadline)
-                    Link(AppConfig.martinStyleURL.absoluteString,
-                         destination: AppConfig.martinStyleURL)
+                    Link(AppConfig.styleURL(for: encoding).absoluteString,
+                         destination: AppConfig.styleURL(for: encoding))
                         .font(.system(.subheadline, design: .monospaced))
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -25,8 +35,8 @@ struct ContentView: View {
                 }
                 HStack(spacing: 6) {
                     Text("tilejson:").font(.subheadline)
-                    // Parsed from the fetched style's source `url` (see loadStyle),
-                    // mirroring the www client's header link.
+                    // Martin's TileJSON endpoint for the current encoding's source
+                    // (see applyEncoding), mirroring the www client's header link.
                     if let tileJSONURL {
                         Link(tileJSONURL.absoluteString, destination: tileJSONURL)
                             .font(.system(.subheadline, design: .monospaced))
@@ -38,16 +48,6 @@ struct ContentView: View {
                             .font(.system(.subheadline, design: .monospaced))
                             .accessibilityIdentifier("tilejson")
                     }
-                    Spacer()
-                }
-                HStack(spacing: 12) {
-                    Text("encoding").font(.subheadline)
-                    Picker("encoding", selection: $encoding) {
-                        ForEach(Encoding.allCases) { Text($0.rawValue).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    .accessibilityIdentifier("encoding")
                     Spacer()
                 }
             }
@@ -74,20 +74,20 @@ struct ContentView: View {
 
             mapArea
         }
-        // Reloads whenever the encoding changes (and once on first appear).
-        .task(id: encoding) { await loadStyle() }
+        // Selects the encoding's style whenever it changes (and on first appear).
+        .task(id: encoding) { applyEncoding() }
     }
 
     private var mapArea: some View {
         ZStack(alignment: .bottomTrailing) {
             if let styleURL {
-                // Tie the map view's identity to the loaded style: when a new
-                // encoding's style finishes loading, `styleURL` changes and
-                // SwiftUI tears down the old MLNMapView and builds a fresh one
-                // (see MapLibreView.makeUIView), re-downloading every tile in the
-                // viewport for the new encoding. Keyed on `styleURL` rather than
-                // `encoding` so the rebuild happens only once the matching style
-                // is ready — `encoding` flips on tap, before the style loads.
+                // Identity is keyed on the loaded style, NOT the raw properties:
+                // changing a property only triggers `updateUIView`, which reuses
+                // the same MLNMapView. Changing `.id` is what makes SwiftUI tear
+                // the map down and re-run `makeUIView` for the new encoding,
+                // re-downloading every tile in the viewport. Keyed on `styleURL`
+                // (which changes only once the new style has loaded) rather than
+                // `encoding` (which flips on tap, before the style is ready).
                 MapLibreView(styleURL: styleURL, encoding: encoding, model: model)
                     .id(styleURL)
                     .ignoresSafeArea(edges: .bottom)
@@ -141,19 +141,18 @@ struct ContentView: View {
         }
     }
 
-    private func loadStyle() async {
+    private func applyEncoding() {
         model.status = .loading
         // Clear the last observed Content-Type so the label reflects the tiles
         // fetched for the newly selected encoding.
         inspector.reset()
         // Discard any decode error captured while the previous encoding loaded.
         MapLogSink.shared.reset()
-        do {
-            let loaded = try await StyleLoader.load(encoding: encoding)
-            styleURL = loaded.fileURL
-            tileJSONURL = loaded.tileJSONURL
-        } catch {
-            model.status = .error(error.localizedDescription)
-        }
+        // Point the map at this encoding's coherent style (served by Martin — no
+        // client-side adaptation). Assigning `styleURL` after the resets above
+        // defers the `.id(styleURL)` rebuild until they've run, so the new map's
+        // freshly observed tiles aren't cleared out from under it.
+        styleURL = AppConfig.styleURL(for: encoding)
+        tileJSONURL = AppConfig.tileJSONURL(for: encoding)
     }
 }

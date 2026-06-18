@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 #
 # Build (debug) and run the pinned Martin submodule for the MLT e2e harness via
-# `cargo run`. Serves tileserver/data/planet.pmtiles plus the style at
-# /style/planet; transcodes MVT -> MLT on demand for clients that send
-# `Accept: application/vnd.maplibre-tile`.
+# `cargo run`. Serves tileserver/data/planet-mvt.pmtiles as two sources
+# (planet-mlt transcodes to MLT, planet-mvt stays MVT) plus the styles at
+# /style/mlt-style and /style/mvt-style; clients that send
+# `Accept: application/vnd.maplibre-tile` get MLT.
 #
 # Env:
 #   MARTIN_PORT   port to listen on (default in ../.env)

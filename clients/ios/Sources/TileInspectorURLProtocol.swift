@@ -67,10 +67,11 @@ final class TileInspectorURLProtocol: URLProtocol, URLSessionDataDelegate {
         session?.invalidateAndCancel()
     }
 
-    /// Matches the `planet` source's tile path: `/planet/{z}/{x}/{y}`.
+    /// Matches either source's tile path: `/planet-mlt/{z}/{x}/{y}` or
+    /// `/planet-mvt/{z}/{x}/{y}`.
     private static func isTileRequest(_ url: URL?) -> Bool {
         guard let path = url?.path else { return false }
-        return path.range(of: #"/planet/\d+/\d+/\d+"#, options: .regularExpression) != nil
+        return path.range(of: #"/planet-(?:mlt|mvt)/\d+/\d+/\d+"#, options: .regularExpression) != nil
     }
 
     // MARK: - URLSessionDataDelegate (forward response + body to MapLibre)

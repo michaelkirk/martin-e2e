@@ -15,6 +15,10 @@
     #tileType { font-family: ui-monospace, monospace; color: #555; }
     #encoding { display: inline-flex; align-items: center; gap: 12px; }
     #encoding label { font-family: ui-monospace, monospace; }
+    /* Header fields (encoding | style | tilejson), with a vertical divider between them. */
+    .field { display: inline-flex; align-items: center; gap: 6px; }
+    .field + .field { border-left: 1px solid #ccc; padding-left: 14px; }
+    .label { font-weight: 700; }
     #zoom { font-family: ui-monospace, monospace; margin-left: auto; }
     .ok  { color: #157f3b; }
     .err { color: #c0392b; }
@@ -23,13 +27,13 @@
 </head>
 <body>
   <div id="bar">
-    <strong>Martin&nbsp;MLT</strong>
-    <span>style: <a id="style" target="_blank" rel="noreferrer"></a></span>
-    <span>tilejson: <a id="tilejson" target="_blank" rel="noreferrer"></a></span>
-    <span id="encoding">encoding:
+    <strong>Martin&nbsp;Tile&nbsp;Tester</strong>
+    <span id="encoding" class="field"><span class="label">encoding:</span>
       <label><input type="radio" name="encoding" value="mvt"> mvt</label>
       <label><input type="radio" name="encoding" value="mlt"> mlt</label>
     </span>
+    <span class="field"><span class="label">style:</span> <a id="style" target="_blank" rel="noreferrer"></a></span>
+    <span class="field"><span class="label">tilejson:</span> <a id="tilejson" target="_blank" rel="noreferrer"></a></span>
     <span id="zoom">z—</span>
   </div>
   <div id="statusbar">
@@ -47,14 +51,14 @@
     // (mvt/mlt) is the one configurable param — via the radios, or `?encoding=`
     // on load (used by the Playwright tests).
     const BASE = 'http://localhost:3000';
-    const STYLE_ID = 'my-style';
     const SOURCE_LAYER = 'water';
-    const styleUrl = `${BASE}/style/${STYLE_ID}`;
+    // Each encoding has its own coherent style served by Martin (mlt-style
+    // declares `encoding: "mlt"`, mvt-style omits it), so the client selects a
+    // style instead of adapting one on the fly.
+    const styleUrlFor = (enc) => `${BASE}/style/${enc}-style`;
 
+    // The style + TileJSON links reflect the current encoding; set in render().
     const styleEl = document.getElementById('style');
-    styleEl.textContent = styleUrl;
-    styleEl.href = styleUrl;
-    // The TileJSON URL is parsed from the fetched style's source `url` (set in render()).
     const tilejsonEl = document.getElementById('tilejson');
 
     const setStatus = (txt, cls) => {
@@ -105,23 +109,25 @@
       if (map) { map.remove(); map = null; }
       // Automation hook (re-created per render): Playwright waits on it. The
       // encoding-neutral name covers both MLT and MVT.
-      window.__tileState = { ready: false, error: null, encoding: enc, styleId: STYLE_ID, sourceLayer: SOURCE_LAYER, features: null, tileContentType: null };
+      window.__tileState = { ready: false, error: null, encoding: enc, styleId: `${enc}-style`, sourceLayer: SOURCE_LAYER, features: null, tileContentType: null };
       setStatus('loading…');
 
-      // The map style (sources + layers) is served by Martin; the client only
-      // chooses the encoding and adds the MLT Accept header for negotiation.
+      // The map style (sources + layers) is served by Martin, already coherent
+      // for this encoding; the client only selects the style and adds the MLT
+      // Accept header for negotiation.
+      const styleUrl = styleUrlFor(enc);
+      styleEl.textContent = styleUrl;
+      styleEl.href = styleUrl;
+
       const res = await fetch(styleUrl);
       if (!res.ok) throw new Error(`GET ${styleUrl} -> HTTP ${res.status}`);
       const style = await res.json();
 
-      // The served style declares `encoding: "mlt"`. For the MVT comparison,
-      // drop it so MapLibre requests + decodes plain MVT.
+      // No client-side adaptation — just locate the vector source for the
+      // TileJSON link and the Content-Type probe below.
       let vectorSourceId = null;
       for (const [id, src] of Object.entries(style.sources || {})) {
-        if (src.type === 'vector') {
-          vectorSourceId = vectorSourceId || id;
-          if (enc !== 'mlt') delete src.encoding;
-        }
+        if (src.type === 'vector') { vectorSourceId = id; break; }
       }
       if (!vectorSourceId) throw new Error('no vector source in style');
 

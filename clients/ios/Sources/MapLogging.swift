@@ -30,11 +30,10 @@ final class MapLogSink {
         let config = MLNLoggingConfiguration.shared
         config.loggingLevel = level
         config.handler = { level, _, _, message in
-            let text = message ?? ""
             // Mirror everything to the console — this is the verbose firehose.
-            print("[MapLibre] \(text)")
+            print("[MapLibre] \(message)")
             if level == .error || level == .fault {
-                shared.set(error: text)
+                shared.set(error: message)
             }
         }
     }

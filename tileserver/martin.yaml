@@ -4,12 +4,15 @@ cors: true
 pmtiles:
   sources:
     # Source tiles are MVT, converted to MLT on the fly to exercise Martin's conversion
-    planet: data/planet.pmtiles
-  # Enable on-the-fly MVT -> MLT transcoding for every PMTiles source below.
-  convert_to_mlt:
-    # Without this, maplibre-gl@5.24.0 fails with
-    # > Currently only optional string fields are implemented for a struct.
-    allow_shared_dict: false
+    planet-mlt:
+      path: data/planet-mvt.pmtiles
+      # Enable on-the-fly MVT -> MLT transcoding for every PMTiles source below.
+      convert_to_mlt:
+        # Without this, maplibre-gl@5.24.0 fails with
+        # > Currently only optional string fields are implemented for a struct.
+        allow_shared_dict: false
+    planet-mvt:
+      path: data/planet-mvt.pmtiles
 
 styles:
   paths: ["styles/"]

@@ -20,6 +20,25 @@ enum Encoding: String, CaseIterable, Identifiable {
         case .mvt: return nil
         }
     }
+
+    /// Martin style served for this encoding. Each encoding has its own coherent
+    /// style (the MLT style declares `encoding: "mlt"`; the MVT style omits it),
+    /// so the client just selects one instead of adapting a single style.
+    var styleId: String {
+        switch self {
+        case .mvt: return "mvt-style"
+        case .mlt: return "mlt-style"
+        }
+    }
+
+    /// Martin tile source backing this encoding's style. `planet-mlt` transcodes
+    /// MVT->MLT on demand; `planet-mvt` serves the source MVT as-is.
+    var sourceId: String {
+        switch self {
+        case .mvt: return "planet-mvt"
+        case .mlt: return "planet-mlt"
+        }
+    }
 }
 
 /// Central configuration for the iOS client.
@@ -34,16 +53,17 @@ enum AppConfig {
         ProcessInfo.processInfo.environment["MARTIN_BASE"] ?? "http://127.0.0.1:3000"
     }
 
-    /// Martin style id, served at `/style/<id>`. Distinct from the vector
-    /// *source* id ("planet"): the style is "my-style".
-    static let styleId = "my-style"
-
     /// Source layer asserted on by the decode test (matches the www client).
     static let sourceLayer = "water"
 
-    /// Martin's style endpoint. The served style declares `encoding: "mlt"`;
-    /// `StyleLoader` strips that for MVT mode (mirroring the www client).
-    static var martinStyleURL: URL {
-        URL(string: "\(base)/style/\(styleId)")!
+    /// Martin's style endpoint for the given encoding, served at `/style/<id>`.
+    static func styleURL(for encoding: Encoding) -> URL {
+        URL(string: "\(base)/style/\(encoding.styleId)")!
+    }
+
+    /// TileJSON endpoint for the encoding's source (Martin serves it at
+    /// `/<source-id>`); surfaced as the `tilejson:` header link.
+    static func tileJSONURL(for encoding: Encoding) -> URL {
+        URL(string: "\(base)/\(encoding.sourceId)")!
     }
 }

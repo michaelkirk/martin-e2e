@@ -8,8 +8,8 @@ import SwiftUI
 struct MapLibreView: UIViewRepresentable {
     let styleURL: URL
     /// The tile encoding this map view serves. A fresh `MapLibreView` is built
-    /// per encoding (see `ContentView`), so the value is fixed for the view's
-    /// lifetime and used to negotiate the matching tile `Accept` header.
+    /// per loaded style (see `ContentView`'s `.id(styleURL)`), so this is fixed
+    /// for the view's lifetime and used to negotiate the matching `Accept` header.
     let encoding: Encoding
     @ObservedObject var model: MapModel
 
@@ -33,11 +33,7 @@ struct MapLibreView: UIViewRepresentable {
         return mapView
     }
 
-    func updateUIView(_: MLNMapView, context _: Context) {
-        // The map view's identity is tied to `styleURL` (via `.id` in
-        // ContentView), so switching encoding rebuilds the view through
-        // makeUIView rather than mutating it here — nothing to update in place.
-    }
+    func updateUIView(_: MLNMapView, context _: Context) { }
 
     final class Coordinator: NSObject, MLNMapViewDelegate {
         let model: MapModel
