@@ -43,7 +43,9 @@
     // default export, so import the namespace to keep using `maplibregl.Map` etc.
     import * as maplibregl from './node_modules/maplibre-gl/dist/maplibre-gl.mjs';
 
-    // Everything is hardcoded — the only control is the encoding (mvt/mlt) radio.
+    // The tileserver base, style, and source layer are hardcoded; `encoding`
+    // (mvt/mlt) is the one configurable param — via the radios, or `?encoding=`
+    // on load (used by the Playwright tests).
     const BASE = 'http://localhost:3000';
     const STYLE_ID = 'my-style';
     const SOURCE_LAYER = 'water';
@@ -83,8 +85,10 @@
       document.getElementById('tileType').textContent = 'Received tile Content-Type: ' + (ct || '—');
     }
 
-    // The selected encoding drives an in-place re-render (no reload).
-    let encoding = 'mlt';
+    // The selected encoding drives an in-place re-render (no reload). It starts
+    // from `?encoding=` (default mvt; toggle or pass mlt to exercise MLT) and is
+    // then changed by the radios.
+    let encoding = new URLSearchParams(location.search).get('encoding') || 'mvt';
     let map = null;
 
     for (const input of document.querySelectorAll('input[name="encoding"]')) {

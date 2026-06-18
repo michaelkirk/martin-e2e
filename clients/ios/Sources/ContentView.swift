@@ -8,6 +8,7 @@ struct ContentView: View {
     @ObservedObject private var inspector = TileInspector.shared
     @State private var encoding: Encoding = .mvt
     @State private var styleURL: URL?
+    @State private var tileJSONURL: URL?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -20,6 +21,23 @@ struct ContentView: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .accessibilityIdentifier("style")
+                    Spacer()
+                }
+                HStack(spacing: 6) {
+                    Text("tilejson:").font(.subheadline)
+                    // Parsed from the fetched style's source `url` (see loadStyle),
+                    // mirroring the www client's header link.
+                    if let tileJSONURL {
+                        Link(tileJSONURL.absoluteString, destination: tileJSONURL)
+                            .font(.system(.subheadline, design: .monospaced))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .accessibilityIdentifier("tilejson")
+                    } else {
+                        Text("—")
+                            .font(.system(.subheadline, design: .monospaced))
+                            .accessibilityIdentifier("tilejson")
+                    }
                     Spacer()
                 }
                 HStack(spacing: 12) {
@@ -127,7 +145,9 @@ struct ContentView: View {
         // before the map starts fetching tiles for this encoding.
         TileInspectorURLProtocol.requestedEncoding = encoding
         do {
-            styleURL = try await StyleLoader.localStyleURL(encoding: encoding)
+            let loaded = try await StyleLoader.load(encoding: encoding)
+            styleURL = loaded.fileURL
+            tileJSONURL = loaded.tileJSONURL
         } catch {
             model.status = .error(error.localizedDescription)
         }

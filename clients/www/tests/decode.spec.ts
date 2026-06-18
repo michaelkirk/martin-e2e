@@ -1,8 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// The www client hardcodes its config (tileserver base, style, source layer);
-// the only control is the encoding radio, which this test toggles. The page is
-// served by http-server (Playwright's baseURL); Martin is at localhost:3000.
+// The www client hardcodes its config (tileserver base, style, source layer)
+// except `encoding`, which is set via the `?encoding=` query param (or the
+// radios in-app). The page is served by http-server (Playwright's baseURL);
+// Martin is at localhost:3000.
 
 // Tile decode state surfaced by the www client. Encoding-neutral: the same
 // shape is populated for both MLT and MVT (mirrors window.__tileState).
@@ -18,15 +19,12 @@ type TileState = {
 const MVT_CONTENT_TYPE = 'application/x-protobuf';
 const MLT_CONTENT_TYPE = 'application/vnd.maplibre-tile';
 
-/** Load the www client, select an encoding via its radio, return the result. */
+/** Load the www client at a given encoding (via `?encoding=`), return the result. */
 async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<TileState> {
-  await page.goto('/');
-  // The encoding radio is the app's only control; selecting it re-renders the
-  // map in place (mlt is the default, so checking it is a harmless no-op).
-  await page.check(`input[name="encoding"][value="${encoding}"]`);
-  // Resolve once the chosen encoding's map is ready OR reports an error, so an
-  // error fails the test immediately instead of waiting out the timeout. Gate on
-  // the encoding too, so we never read a stale state from the previous render.
+  await page.goto(`/?encoding=${encoding}`);
+  // Resolve once the map is ready OR reports an error, so an error fails the test
+  // immediately instead of waiting out the timeout. Gate on the encoding too, so
+  // we never read a stale state from a prior render.
   await page.waitForFunction(
     (enc) => {
       const s = (window as any).__tileState;
@@ -38,8 +36,6 @@ async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<TileS
   return page.evaluate(() => (window as any).__tileState as TileState);
 }
 
-// Baseline: plain MVT vector tiles must decode and render. This is the control
-// case and is expected to PASS.
 test('MVT: MapLibre decodes Martin MVT tiles', async ({ page }) => {
   const state = await loadAndDecode(page, 'mvt');
 

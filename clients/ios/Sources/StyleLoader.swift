@@ -22,27 +22,46 @@ enum StyleLoader {
         }
     }
 
-    static func localStyleURL(encoding: Encoding) async throws -> URL {
+    static func load(encoding: Encoding) async throws -> LoadedStyle {
         let (data, response) = try await URLSession.shared.data(from: AppConfig.martinStyleURL)
         if let http = response as? HTTPURLResponse, http.statusCode != 200 {
             throw Failure.http(http.statusCode)
         }
 
         var style = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
-        if encoding == .mvt, var sources = style["sources"] as? [String: Any] {
+        var tileJSONURL: URL?
+        if var sources = style["sources"] as? [String: Any] {
             for (id, value) in sources {
                 guard var source = value as? [String: Any],
                       source["type"] as? String == "vector" else { continue }
-                source.removeValue(forKey: "encoding")
-                sources[id] = source
+                // The source points at its TileJSON via `url` (Martin expands it
+                // to absolute); surface the first one for the header link.
+                if tileJSONURL == nil, let urlString = source["url"] as? String {
+                    tileJSONURL = URL(string: urlString)
+                }
+                // For the MVT comparison, drop the `encoding` so MapLibre
+                // requests plain MVT.
+                if encoding == .mvt {
+                    source.removeValue(forKey: "encoding")
+                    sources[id] = source
+                }
             }
             style["sources"] = sources
         }
 
         let out = try JSONSerialization.data(withJSONObject: style)
-        let url = FileManager.default.temporaryDirectory
+        let fileURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("style-\(encoding.rawValue).json")
-        try out.write(to: url, options: .atomic)
-        return url
+        try out.write(to: fileURL, options: .atomic)
+        return LoadedStyle(fileURL: fileURL, tileJSONURL: tileJSONURL)
     }
+}
+
+/// The adapted style ready for MapLibre Native, plus the TileJSON URL parsed
+/// from it (for display in the UI — mirrors the www client's header link).
+struct LoadedStyle {
+    /// Local file URL of the adapted style (MapLibre Native loads from a URL).
+    let fileURL: URL
+    /// The vector source's TileJSON `url`, parsed from the served style.
+    let tileJSONURL: URL?
 }
