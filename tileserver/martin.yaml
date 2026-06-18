@@ -11,6 +11,11 @@ pmtiles:
         # Without this, maplibre-gl@5.24.0 fails with
         # > Currently only optional string fields are implemented for a struct.
         allow_shared_dict: false
+        # Without this, MLN native fails with
+        # > [MapLibre] [event]:ParseTile [code]:-1 [message]:MLT parse failed: FastPFOR decoding is not enabled. Configure with MLT_WITH_FASTPFOR=ON
+        # Even with this, MLN fails with:
+        # > [MapLibre] [event]:ParseTile [code]:-1 [message]:MLT parse failed: FastPfor encoding for geometries is not yet supported.
+        allow_fastpfor: false
     planet-mvt:
       path: data/planet-mvt.pmtiles
 

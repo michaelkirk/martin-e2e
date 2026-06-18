@@ -15,6 +15,11 @@ struct MapClientApp: App {
         MapLogSink.install()
         // Observe the Content-Type of MapLibre's tile responses.
         TileInspectorURLProtocol.install()
+
+        // Hack to add encoding: mlt to Martin's tilejson response while we wait to fix a bug in
+        // MLN.
+        TileJSONURLProtocol.install()
+
         // Disable the ambient tile cache so every load actually hits the network
         // (otherwise cached tiles would hide the real Content-Type). This is a
         // verification harness, not a production app.

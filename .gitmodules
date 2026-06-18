@@ -2,3 +2,6 @@
 	path = tileserver/martin
 	url = https://github.com/maplibre/martin.git
 	branch = main
+[submodule "tileserver/maplibre-tile-spec"]
+	path = tileserver/maplibre-tile-spec
+	url = https://github.com/maplibre/maplibre-tile-spec
