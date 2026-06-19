@@ -76,7 +76,7 @@ final class DecodeUITests: XCTestCase {
         let status = app.staticTexts["status"]
         XCTAssertTrue(status.waitForExistence(timeout: 10), "status bar not found")
 
-        // e.g. "ok — decoded 1234 MVT 'water' features"
+        // e.g. "ok — decoded 1234 MVT 'place' features"
         let decoded = NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
                                   "ok — decoded", encoding)
         expectation(for: decoded, evaluatedWith: status)

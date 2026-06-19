@@ -54,7 +54,7 @@ enum AppConfig {
     }
 
     /// Source layer asserted on by the decode test (matches the www client).
-    static let sourceLayer = "water"
+    static let sourceLayer = "place"
 
     /// Martin's style endpoint for the given encoding, served at `/style/<id>`.
     static func styleURL(for encoding: Encoding) -> URL {
