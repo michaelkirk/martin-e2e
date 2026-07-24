@@ -10,8 +10,12 @@
 # — so the logs are visible inside the repo instead of the global ~/Library
 # DerivedData.
 #
+# MapLibre Native is built from the vendored submodule first (bazel is
+# incremental, so this is a cheap no-op once it's built).
+#
 # Env:
 #   IOS_SIM_DEST  xcodebuild -destination (default: a generic iOS Simulator)
+#   SKIP_MAPLIBRE=1  skip the MapLibre Native build step
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -27,6 +31,11 @@ fi
 if ! command -v xcodegen >/dev/null 2>&1; then
   echo "xcodegen not found — install it with: brew install xcodegen" >&2
   exit 1
+fi
+
+if [[ "${SKIP_MAPLIBRE:-}" != "1" ]]; then
+  echo "==> Building MapLibre Native (bin/build-maplibre-native)" >&2
+  "$IOS_DIR/bin/build-maplibre-native"
 fi
 
 echo "==> Generating Xcode project (xcodegen)" >&2

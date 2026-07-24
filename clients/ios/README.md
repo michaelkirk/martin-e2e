@@ -51,7 +51,7 @@ listens on `0.0.0.0`).
 ## Build / run in the Simulator
 
 ```bash
-bin/build-ios                # compile check (xcodebuild build)
+bin/build-ios                # builds MapLibre Native, then compile check (xcodebuild build)
 bin/start-ios                # build + install + launch in a Simulator
 ```
 
