@@ -16,6 +16,8 @@ bin/build-ios               build the iOS app for the Simulator (compile check, 
 bin/start-ios               build + install + launch the iOS app in a Simulator (macOS)
 bin/test-ios                start tileserver, run the iOS Simulator decode test (macOS)
 bin/precommit               format the iOS Swift sources (swiftformat)
+bin/ci                      run the www + iOS suites and print a pass/fail report
+                            (logs in build/ci/; also what .github/workflows/ci.yml runs)
 .env                        central port config (MARTIN_PORT, WWW_PORT)
 tileserver/
   martin/                   Martin, pinned as a git submodule (upstream main)

@@ -5,3 +5,5 @@ clients/www/test-results/
 clients/www/playwright-report/
 # Martin build artifacts (the submodule has its own target/).
 tileserver/vendor/martin/target/
+# bin/ci logs + report
+/build/

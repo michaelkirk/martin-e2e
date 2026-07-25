@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+#
+# Run the whole suite — everything needed to go from a fresh checkout to a
+# pass/fail report:
+#
+#   1. init the git submodules (Martin, MapLibre Native)
+#   2. build the MapLibre Native XCFramework the iOS client links against (macOS)
+#   3. bin/test-www   — Martin + Playwright decode tests
+#   4. bin/test-ios   — Martin + iOS Simulator decode test (macOS only)
+#
+# Each step's full output is teed to build/ci/<step>.log and a summary table is
+# printed at the end (also written to build/ci/report.txt). Exits non-zero if
+# any step failed.
+#
+# The iOS steps need macOS + Xcode + xcodegen + bazel; on other platforms they
+# are reported as SKIP and don't fail the run.
+#
+# Env:
+#   CI_SKIP_IOS=1  skip the iOS steps entirely
+#   CI_SKIP_WWW=1  skip the www steps entirely
+#   SKIP_MAPLIBRE=1  skip step 2, reusing an already-built XCFramework (same
+#                    variable bin/build-ios honors; set by CI on a cache hit)
+#   MARTIN_PORT / WWW_PORT  ports (default in .env)
+set -uo pipefail   # NOT -e: step failures are recorded, not fatal
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOG_DIR="$ROOT/build/ci"
+REPORT="$LOG_DIR/report.txt"
+
+rm -rf "$LOG_DIR"
+mkdir -p "$LOG_DIR"
+
+STEP_NAMES=(); STEP_STATUS=(); STEP_SECONDS=(); STEP_LOGS=()
+FAILED=0
+
+# run_step <name> <log-basename> <command...>
+run_step() {
+  local name="$1" slug="$2"; shift 2
+  local log="$LOG_DIR/$slug.log" start end status
+  echo >&2
+  echo "===> $name" >&2
+  echo "     logging to $log" >&2
+  start=$SECONDS
+  "$@" >"$log" 2>&1
+  status=$?
+  end=$SECONDS
+  STEP_NAMES+=("$name"); STEP_SECONDS+=("$((end - start))"); STEP_LOGS+=("$log")
+  if [[ $status -eq 0 ]]; then
+    STEP_STATUS+=("PASS")
+    echo "     PASS ($((end - start))s)" >&2
+  else
+    STEP_STATUS+=("FAIL")
+    FAILED=1
+    echo "     FAIL (exit $status, $((end - start))s) — last 20 lines:" >&2
+    tail -20 "$log" | sed 's/^/     | /' >&2
+  fi
+  return 0
+}
+
+skip_step() {
+  local name="$1" reason="$2"
+  STEP_NAMES+=("$name"); STEP_STATUS+=("SKIP"); STEP_SECONDS+=(0); STEP_LOGS+=("$reason")
+  echo >&2
+  echo "===> $name" >&2
+  echo "     SKIP — $reason" >&2
+}
+
+run_ios=1
+run_www=1
+[[ "${CI_SKIP_IOS:-}" == "1" ]] && run_ios=0
+[[ "${CI_SKIP_WWW:-}" == "1" ]] && run_www=0
+
+ios_skip_reason=""
+if [[ $run_ios -eq 1 ]]; then
+  if [[ "$(uname)" != "Darwin" ]]; then
+    ios_skip_reason="needs macOS + Xcode; this host is $(uname)"
+  elif ! command -v xcodegen >/dev/null 2>&1; then
+    ios_skip_reason="xcodegen not found (brew install xcodegen)"
+  elif ! command -v bazel >/dev/null 2>&1; then
+    ios_skip_reason="bazel not found (brew install bazelisk)"
+  fi
+  [[ -n "$ios_skip_reason" ]] && run_ios=0
+fi
+
+run_step "submodules" submodules \
+  git -C "$ROOT" submodule update --init --recursive
+
+if [[ $run_www -eq 1 ]]; then
+  run_step "www tests (Playwright)" test-www "$ROOT/bin/test-www"
+else
+  skip_step "www tests (Playwright)" "CI_SKIP_WWW=1"
+fi
+
+XCFRAMEWORK="$ROOT/clients/ios/LocalMapLibre/MapLibre.xcframework"
+
+if [[ $run_ios -eq 1 ]]; then
+  if [[ "${SKIP_MAPLIBRE:-}" == "1" && -d "$XCFRAMEWORK" ]]; then
+    skip_step "MapLibre Native XCFramework" "SKIP_MAPLIBRE=1, reusing $XCFRAMEWORK"
+  else
+    run_step "MapLibre Native XCFramework" build-maplibre-native \
+      "$ROOT/clients/ios/bin/build-maplibre-native"
+  fi
+  run_step "iOS tests (Simulator)" test-ios "$ROOT/bin/test-ios"
+else
+  reason="${ios_skip_reason:-CI_SKIP_IOS=1}"
+  skip_step "MapLibre Native XCFramework" "$reason"
+  skip_step "iOS tests (Simulator)" "$reason"
+fi
+
+{
+  echo
+  echo "================ CI report ================"
+  printf '%-6s %-32s %8s  %s\n' STATUS STEP TIME LOG
+  for i in "${!STEP_NAMES[@]}"; do
+    printf '%-6s %-32s %7ss  %s\n' \
+      "${STEP_STATUS[$i]}" "${STEP_NAMES[$i]}" "${STEP_SECONDS[$i]}" "${STEP_LOGS[$i]#$ROOT/}"
+  done
+  echo "==========================================="
+  if [[ $FAILED -eq 0 ]]; then
+    echo "All steps passed."
+  else
+    echo "FAILED — see the logs above."
+  fi
+} | tee "$REPORT"
+
+exit $FAILED

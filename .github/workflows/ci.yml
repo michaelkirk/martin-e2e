@@ -1,0 +1,119 @@
+name: CI
+
+# Runs bin/ci, which builds the Martin tileserver and drives the MLT decode
+# tests. Split into two jobs so the (slow, macOS-only) iOS half doesn't hold up
+# the www half — each runs bin/ci with the other half skipped.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  www:
+    name: www (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI_SKIP_IOS: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: clients/www/package-lock.json
+
+      - name: Cache Martin build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tileserver/vendor/martin/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('tileserver/vendor/martin/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      - run: bin/ci
+
+      - name: Upload CI logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-logs-www
+          path: |
+            build/ci/
+            clients/www/playwright-report/
+            clients/www/test-results/
+          if-no-files-found: ignore
+
+  ios:
+    name: iOS (Simulator)
+    # The MapLibre Native build needs a recent Xcode (Metal renderer + the
+    # simulator link workaround in clients/ios/bin/build-maplibre-native).
+    runs-on: macos-15
+    timeout-minutes: 180
+    env:
+      CI_SKIP_WWW: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install xcodegen + bazelisk
+        run: brew install xcodegen bazelisk
+
+      - name: Cache Martin build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            tileserver/vendor/martin/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('tileserver/vendor/martin/Cargo.lock') }}
+          restore-keys: cargo-${{ runner.os }}-
+
+      # The XCFramework is fully determined by the pinned maplibre-native commit
+      # and the flags in the build script, so cache the built product itself —
+      # a hit skips the (very slow) bazel build entirely.
+      - name: Resolve MapLibre Native pin
+        id: mln
+        run: echo "sha=$(git rev-parse HEAD:clients/ios/vendor/maplibre-native)" >>"$GITHUB_OUTPUT"
+
+      - name: Cache MapLibre XCFramework
+        id: xcframework
+        uses: actions/cache@v4
+        with:
+          path: clients/ios/LocalMapLibre/MapLibre.xcframework
+          key: mln-xcframework-${{ runner.os }}-${{ steps.mln.outputs.sha }}-${{ hashFiles('clients/ios/bin/build-maplibre-native') }}
+
+      # Only useful when the XCFramework cache missed; keeps a rebuild incremental.
+      - name: Cache bazel
+        if: steps.xcframework.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/bazel
+          key: bazel-${{ runner.os }}-${{ hashFiles('clients/ios/vendor/maplibre-native/MODULE.bazel.lock') }}
+          restore-keys: bazel-${{ runner.os }}-
+
+      - run: bin/ci
+        env:
+          SKIP_MAPLIBRE: ${{ steps.xcframework.outputs.cache-hit == 'true' && '1' || '0' }}
+
+      - name: Upload CI logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ci-logs-ios
+          path: |
+            build/ci/
+            clients/ios/build/*.log
+          if-no-files-found: ignore
