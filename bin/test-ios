@@ -71,9 +71,26 @@ boot_default_sim
 UDID="$(xcrun simctl list devices booted | grep -Eo '[0-9A-Fa-f-]{36}' | head -1)"
 
 echo "==> Running iOS Simulator tests (id=$UDID)" >&2
+XCODEBUILD_LOG="$DERIVED/xcodebuild-test.log"
+mkdir -p "$DERIVED"
+set +e
 xcodebuild test \
   -project "$IOS_DIR/MapClient.xcodeproj" \
   -scheme MapClient \
   -destination "id=$UDID" \
   -derivedDataPath "$DERIVED" \
-  MARTIN_BASE="$MARTIN_URL"
+  MARTIN_BASE="$MARTIN_URL" 2>&1 | tee "$XCODEBUILD_LOG"
+status=${PIPESTATUS[0]}
+set -e
+
+# xcodebuild ends a failing run with just "Failing tests: <names>" — the actual
+# assertion text (which quotes the app's on-screen status, e.g. "MLT parse
+# failed: …") appears thousands of lines earlier. Re-print it last so it lands
+# in the excerpt bin/ci shows for a failed step.
+if [[ $status -ne 0 ]]; then
+  echo >&2
+  echo "==> Test failures" >&2
+  grep -E ': error: .*\]' "$XCODEBUILD_LOG" | sort -u | sed 's/^/    /' >&2 || true
+fi
+
+exit $status

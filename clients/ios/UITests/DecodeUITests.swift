@@ -70,19 +70,29 @@ final class DecodeUITests: XCTestCase {
         if !segment.isSelected { segment.tap() }
     }
 
-    /// Wait for the status bar to report a successful decode for `encoding`,
-    /// then parse the feature count out of its text.
+    /// Wait for the status bar to report a terminal result for `encoding`, then
+    /// parse the feature count out of it.
+    ///
+    /// The app publishes that result as the status element's accessibility
+    /// value: empty while loading, then one line beginning "Test Result:
+    /// Success"/"Test Result: Fail" (see `ContentView.statusResult`). So the
+    /// wait is a single predicate, and a failure surfaces MapLibre's own reason
+    /// — e.g. "MLT parse failed: Missing present value column" — instead of a
+    /// bare timeout.
     private func waitForDecodedCount(encoding: String) -> Int {
         let status = app.staticTexts["status"]
         XCTAssertTrue(status.waitForExistence(timeout: 10), "status bar not found")
 
-        // e.g. "ok — decoded 1234 MVT 'place' features"
-        let decoded = NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
-                                  "ok — decoded", encoding)
-        expectation(for: decoded, evaluatedWith: status)
+        // Gate on the encoding too, so a result left over from the previously
+        // selected encoding can't satisfy the wait.
+        let settled = NSPredicate(format: "value BEGINSWITH %@ AND value CONTAINS %@",
+                                  "Test Result:", encoding)
+        expectation(for: settled, evaluatedWith: status)
         waitForExpectations(timeout: 30)
 
-        return firstInt(in: status.label)
+        let result = status.value as? String ?? ""
+        XCTAssertTrue(result.hasPrefix("Test Result: Success"), result)
+        return firstInt(in: result)
     }
 
     private func firstInt(in text: String) -> Int {

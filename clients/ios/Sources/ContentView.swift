@@ -58,6 +58,7 @@ struct ContentView: View {
                 .font(.system(.footnote, design: .monospaced))
                 .foregroundColor(statusColor)
                 .accessibilityIdentifier("status")
+                .accessibilityValue(statusResult)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -130,6 +131,25 @@ struct ContentView: View {
             return "ok — decoded \(count) \(encoding.rawValue.uppercased()) '\(AppConfig.sourceLayer)' features"
         case let .error(message):
             return "error: \(message)"
+        }
+    }
+
+    /// Machine-readable mirror of `statusText`, exposed as the status element's
+    /// accessibility *value* (the label stays human-facing). Empty while the
+    /// load is still in flight, so a UI test can wait for the single keyword
+    /// "Test Result:" and then read one string that says both which encoding it
+    /// belongs to and why it failed — no polling for one of several prefixes.
+    /// The failure text is MapLibre's own, e.g. "MLT parse failed: Missing
+    /// present value column" (see `MapLogSink`).
+    private var statusResult: String {
+        let enc = encoding.rawValue.uppercased()
+        switch model.status {
+        case .loading:
+            return ""
+        case let .ready(count):
+            return "Test Result: Success — \(enc) decoded \(count) '\(AppConfig.sourceLayer)' features"
+        case let .error(message):
+            return "Test Result: Fail — \(enc) \(message)"
         }
     }
 
