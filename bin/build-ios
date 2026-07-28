@@ -1,42 +1,37 @@
 #!/usr/bin/env bash
 #
-# Build the iOS app for the Simulator — a compile check without launching it.
+# Build the MapClient app for the Simulator — a compile check without launching
+# it.
 #
 # project.yml is the source of truth; this regenerates the .xcodeproj first.
 # Requires macOS + Xcode + xcodegen (`brew install xcodegen`).
+#
+# Builds the MapLibre.xcframework the app links against first
+# (clients/ios/bin/build-maplibre-native). Bazel makes that a ~1s no-op once it's
+# built, but only while its cache is warm: from cold — a fresh machine, or CI
+# without a restored bazel cache — it is an hours-long build.
 #
 # Build output goes to a repo-local DerivedData dir (clients/ios/build, which is
 # git-ignored) and the full xcodebuild log is teed to clients/ios/build/build.log
 # — so the logs are visible inside the repo instead of the global ~/Library
 # DerivedData.
 #
-# MapLibre Native is built from the vendored submodule first (bazel is
-# incremental, so this is a cheap no-op once it's built).
-#
 # Env:
 #   IOS_SIM_DEST  xcodebuild -destination (default: a generic iOS Simulator)
-#   SKIP_MAPLIBRE=1  skip the MapLibre Native build step
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"
 IOS_DIR="$ROOT/clients/ios"
 DEST="${IOS_SIM_DEST:-generic/platform=iOS Simulator}"
 DERIVED="$IOS_DIR/build"
 LOG="$DERIVED/build.log"
 
-if [[ "$(uname)" != "Darwin" ]]; then
-  echo "bin/build-ios needs macOS + Xcode (the iOS Simulator); this host is $(uname)." >&2
-  exit 1
-fi
-if ! command -v xcodegen >/dev/null 2>&1; then
-  echo "xcodegen not found — install it with: brew install xcodegen" >&2
-  exit 1
-fi
+require_xcode_tools
+require_submodules "$ROOT" clients/ios/vendor/maplibre-native
 
-if [[ "${SKIP_MAPLIBRE:-}" != "1" ]]; then
-  echo "==> Building MapLibre Native (bin/build-maplibre-native)" >&2
-  "$IOS_DIR/bin/build-maplibre-native"
-fi
+echo "==> Building MapLibre Native (clients/ios/bin/build-maplibre-native)" >&2
+"$IOS_DIR/bin/build-maplibre-native"
 
 echo "==> Generating Xcode project (xcodegen)" >&2
 (cd "$IOS_DIR" && xcodegen generate)
@@ -44,7 +39,6 @@ echo "==> Generating Xcode project (xcodegen)" >&2
 mkdir -p "$DERIVED"
 echo "==> Building MapClient ($DEST)" >&2
 echo "    logging to $LOG" >&2
-set -o pipefail
 xcodebuild build \
   -project "$IOS_DIR/MapClient.xcodeproj" \
   -scheme MapClient \

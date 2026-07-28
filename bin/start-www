@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 #
-# Build (install deps) and serve the www MapLibre app over local HTTP.
+# Serve the www MapLibre app built by bin/build-www over local HTTP.
+#
+# Serves clients/www as-is: index.html loads maplibre-gl from
+# vendor/maplibre-gl-js/dist/, which bin/build-www produces.
 #
 # Env: WWW_PORT (default in ../.env)
 set -euo pipefail
@@ -10,12 +13,9 @@ source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in 
 WWW_DIR="$ROOT/clients/www"
 PORT="${WWW_PORT:-8081}"
 
-if [[ ! -x "$WWW_DIR/node_modules/.bin/http-server" || ! -d "$WWW_DIR/node_modules/maplibre-gl" ]]; then
-  echo "Installing www client deps…" >&2
-  (cd "$WWW_DIR" && npm install --no-audit --no-fund)
-fi
+require_built "$WWW_DIR/vendor/maplibre-gl-js/dist/maplibre-gl.mjs" "the www app" "bin/build-www"
+require_built "$WWW_DIR/node_modules/.bin/http-server" "the www harness" "bin/build-www"
 
-# Serve the www dir (so node_modules/maplibre-gl is reachable). -c-1 disables caching.
-url="http://localhost:$PORT"
-echo "Hosting app at $url" >&2
+# -c-1 disables caching.
+echo "Hosting app at http://localhost:$PORT" >&2
 exec "$WWW_DIR/node_modules/.bin/http-server" "$WWW_DIR" -p "$PORT" -c-1 --silent

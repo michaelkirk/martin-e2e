@@ -41,7 +41,7 @@ bin/edit-ios                 # xcodegen generate + open MapClient.xcodeproj
 Make sure Martin is running and reachable at `http://127.0.0.1:3000`:
 
 ```bash
-bin/start-martin
+bin/run-martin
 ```
 
 The iOS Simulator reaches the host loopback directly, so `127.0.0.1` works. On a
@@ -51,12 +51,16 @@ listens on `0.0.0.0`).
 ## Build / run in the Simulator
 
 ```bash
-bin/build-ios                # builds MapLibre Native, then compile check (xcodebuild build)
-bin/start-ios                # build + install + launch in a Simulator
+bin/build-ios                # MapLibre Native + compile check (xcodebuild build)
+bin/start-ios                # install + launch the built app in a Simulator
+bin/run-ios                  # both of the above
 ```
 
-`bin/start-ios` builds and installs the app, then launches it pointed at Martin
-via `MARTIN_BASE`. Both `bin/start-ios` and `bin/test-ios` use whatever
+`bin/build-ios` runs `clients/ios/bin/build-maplibre-native` first; bazel makes
+that a ~1s no-op once its cache is warm.
+
+`bin/start-ios` installs the app built by `bin/build-ios` and launches it
+pointed at Martin via `MARTIN_BASE`. Both `bin/start-ios` and `bin/test-ios` use whatever
 simulator is currently booted (opening the Simulator app boots Xcode's default
 device if none is). To use a specific device, open the Simulator app and pick
 one before running.
@@ -64,11 +68,12 @@ one before running.
 ## Run the decode test in the Simulator
 
 ```bash
-bin/test-ios                 # starts Martin, generates the project, runs xcodebuild test
+bin/ci-ios                   # build the app, start Martin, run xcodebuild test
+bin/test-ios                 # just the test (app built, Martin already running)
 ```
 
-This mirrors `bin/test-www`: it boots the tileserver, then runs `DecodeUITests`
-in an iOS Simulator. Like the www Playwright tests, these drive the *real app* —
+This mirrors the www side (`bin/ci-www`): `DecodeUITests` runs in an iOS
+Simulator against a live tileserver. Like the www Playwright tests, these drive the *real app* —
 tapping the encoding control and asserting the on-screen status bar — rather
 than re-implementing the decode pipeline.
 

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+#
+# Build the pinned Martin submodule (debug). bin/start-martin runs the binary
+# this produces.
+#
+# Only what this harness needs is built: PMTiles serving, MLT transcoding, and
+# style serving. Skipping default features avoids the `rendering` feature, whose
+# `maplibre_native` dependency requires a full cmake/C++/Vulkan toolchain.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"
+MARTIN_DIR="$ROOT/tileserver/vendor/martin"
+
+require_submodules "$ROOT" tileserver/vendor/martin
+
+echo "==> Building Martin ($(git -C "$MARTIN_DIR" rev-parse --short HEAD))" >&2
+exec cargo build --manifest-path "$MARTIN_DIR/Cargo.toml" --bin martin \
+  --no-default-features --features pmtiles,mlt,styles

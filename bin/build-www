@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+#
+# Build the www app and its test harness:
+#
+#   1. maplibre-gl + the MLT decoder, from the pinned submodules
+#      (clients/www/bin/build-maplibre-gl) — this is what index.html loads
+#   2. the harness deps: http-server (bin/start-www) and Playwright + Chromium
+#      (bin/test-www)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+WWW_DIR="$ROOT/clients/www"
+
+"$WWW_DIR/bin/build-maplibre-gl"
+
+echo "==> Installing the www harness deps (http-server, Playwright)" >&2
+cd "$WWW_DIR"
+npm ci --no-audit --no-fund
+
+echo "==> Installing Playwright Chromium" >&2
+npx playwright install chromium

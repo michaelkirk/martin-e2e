@@ -5,5 +5,8 @@ clients/www/test-results/
 clients/www/playwright-report/
 # Martin build artifacts (the submodule has its own target/).
 tileserver/vendor/martin/target/
+# www app build artifacts (both submodules also ignore these themselves).
+clients/www/vendor/maplibre-gl-js/dist/
+clients/www/vendor/maplibre-tile-spec/ts/dist/
 # bin/ci logs + report
 /build/

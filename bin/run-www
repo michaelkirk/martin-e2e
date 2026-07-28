@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+#
+# Build the www app and serve it.
+#
+# Env: WWW_PORT (default in ../.env)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+"$ROOT/bin/build-www"
+exec "$ROOT/bin/start-www"

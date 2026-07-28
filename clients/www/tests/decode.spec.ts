@@ -36,6 +36,20 @@ async function loadAndDecode(page: Page, encoding: 'mlt' | 'mvt'): Promise<TileS
   return page.evaluate(() => (window as any).__tileState as TileState);
 }
 
+test('the app runs maplibre-gl built from the submodule', async ({ page }) => {
+  await page.goto('/?encoding=mvt');
+  // Guards against the app silently falling back to a published maplibre-gl:
+  // everything below is only meaningful if it's the pinned submodule's code.
+  // (clients/www/bin/build-maplibre-gl makes the matching check on the MLT
+  // decoder, which is bundled into this file rather than fetched separately.)
+  const scripts = await page.evaluate(() =>
+    performance.getEntriesByType('resource').map((e) => e.name),
+  );
+  expect(scripts.filter((u) => u.includes('maplibre-gl.mjs'))).toEqual([
+    expect.stringContaining('/vendor/maplibre-gl-js/dist/maplibre-gl.mjs'),
+  ]);
+});
+
 test('MVT: MapLibre decodes Martin MVT tiles', async ({ page }) => {
   const state = await loadAndDecode(page, 'mvt');
 

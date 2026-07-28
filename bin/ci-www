@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+#
+# The whole www check, from a fresh checkout: build the app, start the two
+# servers it needs, run the decode tests, stop the servers.
+#
+# Arguments are passed through to `playwright test`.
+#
+# Env:
+#   MARTIN_PORT / WWW_PORT  ports (default in .env)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in .env
+
+"$ROOT/bin/build-martin"
+"$ROOT/bin/build-www"
+
+start_server "$ROOT/bin/start-martin"
+start_server "$ROOT/bin/start-www"
+wait_for_url "http://localhost:${MARTIN_PORT:-3000}/health"
+wait_for_url "http://localhost:${WWW_PORT:-8081}"
+
+"$ROOT/bin/test-www" "$@"

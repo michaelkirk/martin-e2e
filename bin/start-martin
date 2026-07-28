@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 #
-# Build (debug) and run the pinned Martin submodule for the MLT e2e harness via
-# `cargo run`. Serves tileserver/data/planet-mvt.pmtiles as two sources
-# (planet-mlt transcodes to MLT, planet-mvt stays MVT) plus the styles at
-# /style/mlt-style and /style/mvt-style; clients that send
-# `Accept: application/vnd.maplibre-tile` get MLT.
+# Run the Martin tileserver built by bin/build-martin. Serves
+# tileserver/data/planet-mvt.pmtiles as two sources (planet-mlt transcodes to
+# MLT, planet-mvt stays MVT) plus the styles at /style/mlt-style and
+# /style/mvt-style; clients that send `Accept: application/vnd.maplibre-tile`
+# get MLT.
 #
 # Env:
 #   MARTIN_PORT   port to listen on (default in ../.env)
@@ -13,21 +13,13 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in .env
 TILESERVER_DIR="$ROOT/tileserver"
-MARTIN_DIR="$TILESERVER_DIR/vendor/martin"
+MARTIN_BIN="$TILESERVER_DIR/vendor/martin/target/debug/martin"
 PORT="${MARTIN_PORT:-3000}"
 
-if [[ ! -f "$MARTIN_DIR/Cargo.toml" ]]; then
-  echo "Martin submodule missing; initializing…" >&2
-  git -C "$ROOT" submodule update --init --recursive
-fi
+require_built "$MARTIN_BIN" "Martin" "bin/build-martin"
 
-# Build only what this harness needs: PMTiles serving, MLT transcoding, and
-# style serving. Skipping default features avoids the `rendering` feature, whose
-# `maplibre_native` dependency requires a full cmake/C++/Vulkan toolchain.
-echo "Starting Martin on :$PORT (config: $TILESERVER_DIR/martin.yaml)" >&2
 # Run from TILESERVER_DIR so the config's relative data paths resolve (Martin
 # resolves them against the working directory).
+echo "Starting Martin on :$PORT (config: $TILESERVER_DIR/martin.yaml)" >&2
 cd "$TILESERVER_DIR"
-exec cargo run --manifest-path "$MARTIN_DIR/Cargo.toml" --bin martin \
-  --no-default-features --features pmtiles,mlt,styles -- \
-  --config martin.yaml --listen-addresses "0.0.0.0:$PORT"
+exec "$MARTIN_BIN" --config martin.yaml --listen-addresses "0.0.0.0:$PORT"

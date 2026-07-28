@@ -19,18 +19,22 @@ jobs:
     name: www (Playwright)
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      CI_SKIP_IOS: "1"
     steps:
       - uses: actions/checkout@v5
         with:
           submodules: recursive
 
+      # maplibre-gl-js and the MLT decoder are built from their submodules
+      # (clients/www/bin/build-maplibre-gl), so their lockfiles drive the npm
+      # cache too — not just the test harness's.
       - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: clients/www/package-lock.json
+          cache-dependency-path: |
+            clients/www/package-lock.json
+            clients/www/vendor/maplibre-gl-js/package-lock.json
+            clients/www/vendor/maplibre-tile-spec/ts/package-lock.json
 
       - name: Cache Martin build
         uses: actions/cache@v4
@@ -42,15 +46,15 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('tileserver/vendor/martin/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
-      - run: bin/ci
+      # Builds the app + tileserver, starts both servers, runs the decode tests.
+      - run: bin/ci-www
 
-      - name: Upload CI logs
+      - name: Upload test report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ci-logs-www
           path: |
-            build/ci/
             clients/www/playwright-report/
             clients/www/test-results/
           if-no-files-found: ignore
@@ -61,8 +65,6 @@ jobs:
     # simulator link workaround in clients/ios/bin/build-maplibre-native).
     runs-on: macos-15
     timeout-minutes: 180
-    env:
-      CI_SKIP_WWW: "1"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -81,39 +83,31 @@ jobs:
           key: cargo-${{ runner.os }}-${{ hashFiles('tileserver/vendor/martin/Cargo.lock') }}
           restore-keys: cargo-${{ runner.os }}-
 
-      # The XCFramework is fully determined by the pinned maplibre-native commit
-      # and the flags in the build script, so cache the built product itself —
-      # a hit skips the (very slow) bazel build entirely.
-      - name: Resolve MapLibre Native pin
-        id: mln
-        run: echo "sha=$(git rev-parse HEAD:clients/ios/vendor/maplibre-native)" >>"$GITHUB_OUTPUT"
+      # speed up bin/build-ios which rebuilds the MLN XCFramework on every run
+      - name: Configure bazel disk cache
+        run: echo "build --disk_cache=$HOME/.cache/bazel-disk" >>"$HOME/.bazelrc"
 
-      - name: Cache MapLibre XCFramework
-        id: xcframework
-        uses: actions/cache@v4
-        with:
-          path: clients/ios/LocalMapLibre/MapLibre.xcframework
-          key: mln-xcframework-${{ runner.os }}-${{ steps.mln.outputs.sha }}-${{ hashFiles('clients/ios/bin/build-maplibre-native') }}
-
-      # Only useful when the XCFramework cache missed; keeps a rebuild incremental.
       - name: Cache bazel
-        if: steps.xcframework.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
-          path: ~/Library/Caches/bazel
-          key: bazel-${{ runner.os }}-${{ hashFiles('clients/ios/vendor/maplibre-native/MODULE.bazel.lock') }}
-          restore-keys: bazel-${{ runner.os }}-
+          path: |
+            ~/.cache/bazel-disk
+            ~/Library/Caches/bazelisk
+          # Saved per-run (cache entries are immutable), restored by prefix, so
+          # each run starts from the most recent compatible cache.
+          key: bazel-${{ runner.os }}-${{ hashFiles('clients/ios/vendor/maplibre-native/MODULE.bazel.lock') }}-${{ github.run_id }}
+          restore-keys: |
+            bazel-${{ runner.os }}-${{ hashFiles('clients/ios/vendor/maplibre-native/MODULE.bazel.lock') }}-
+            bazel-${{ runner.os }}-
 
-      - run: bin/ci
-        env:
-          SKIP_MAPLIBRE: ${{ steps.xcframework.outputs.cache-hit == 'true' && '1' || '0' }}
+      # Builds MapLibre Native + the app + the tileserver, starts the tileserver,
+      # runs the decode test.
+      - run: bin/ci-ios
 
-      - name: Upload CI logs
+      - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ci-logs-ios
-          path: |
-            build/ci/
-            clients/ios/build/*.log
+          path: clients/ios/build/*.log
           if-no-files-found: ignore

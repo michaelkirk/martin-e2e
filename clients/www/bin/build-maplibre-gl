@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+#
+# Build the www app's MapLibre from source, so the decode tests exercise the
+# commits pinned here rather than a published npm release:
+#
+#   1. vendor/maplibre-tile-spec/ts  -> dist/  (tsc; the `@maplibre/mlt` package)
+#   2. vendor/maplibre-gl-js         -> dist/  (rolldown; bundles the decoder in)
+#
+# index.html loads the step-2 products (maplibre-gl.mjs + its worker/shared
+# chunks, maplibre-gl.css) from vendor/maplibre-gl-js/dist/. Both dist/ dirs are
+# git-ignored.
+#
+# This is the www counterpart of clients/ios/bin/build-maplibre-native, and is
+# called by bin/build-www.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WWW_DIR="$(dirname "$SCRIPT_DIR")"            # clients/www
+ROOT="$(cd "$WWW_DIR/../.." && pwd)"
+MLT_DIR="$WWW_DIR/vendor/maplibre-tile-spec"  # git submodule
+GL_DIR="$WWW_DIR/vendor/maplibre-gl-js"       # git submodule
+
+source "$ROOT/bin/_lib.sh"
+require_submodules "$ROOT" \
+  clients/www/vendor/maplibre-gl-js clients/www/vendor/maplibre-tile-spec
+
+# --ignore-scripts below: neither package needs an install script to build, and
+# it skips maplibre-gl-js's heavyweight test-only ones (puppeteer downloading a
+# Chrome, canvas building bindings). It also skips maplibre-gl-js's `prepare`
+# hook, so this script runs that package's codegen explicitly.
+
+echo "==> Building @maplibre/mlt from the maplibre-tile-spec submodule" >&2
+echo "    $(git -C "$MLT_DIR" rev-parse --short HEAD) $(git -C "$MLT_DIR" log -1 --format=%s)" >&2
+cd "$MLT_DIR/ts"
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+
+echo "==> Building maplibre-gl-js from its submodule" >&2
+echo "    $(git -C "$GL_DIR" rev-parse --short HEAD) $(git -C "$GL_DIR" log -1 --format=%s)" >&2
+cd "$GL_DIR"
+npm ci --ignore-scripts --no-audit --no-fund
+
+# Point maplibre-gl-js's `@maplibre/mlt` at the build above. A symlink rather
+# than an `overrides` entry, so nothing tracked inside the submodule is modified
+# (its checkout stays clean for `git submodule status`); relative, so the link
+# survives the tree being moved or copied (e.g. a CI cache restore).
+rm -rf node_modules/@maplibre/mlt
+ln -s ../../../maplibre-tile-spec/ts node_modules/@maplibre/mlt
+
+# maplibre-gl-js generates part of its own sources (*.g.ts, shaders, unicode
+# tables) from the `prepare` hook that --ignore-scripts skipped. `npm run
+# codegen` also builds the type bundle, which the app doesn't need, so run just
+# the generators the bundle depends on.
+npm run generate-style-code
+npm run generate-struct-arrays
+npm run generate-unicode-data
+npm run generate-shaders
+
+# `npm run build-dist` minus `build-dev`: the app only loads the production
+# bundle, and the dev build roughly doubles the build time.
+npm run build-css
+npm run build-prod
+
+# rolldown bundles dependencies into dist/, so the decoder should now be *inside*
+# the bundle rather than fetched separately — the sourcemap records the path each
+# bundled module came from, so check there.
+if ! node -e '
+  const fs = require("fs");
+  const map = JSON.parse(fs.readFileSync("dist/maplibre-gl-shared.mjs.map", "utf8"));
+  process.exit(map.sources.some((s) => s.includes("maplibre-tile-spec")) ? 0 : 1);
+'; then
+  echo "error: built bundle does not include the maplibre-tile-spec submodule's MLT decoder" >&2
+  exit 1
+fi
+
+echo >&2
+echo "Built $GL_DIR/dist/maplibre-gl.mjs" >&2
+echo "  maplibre-gl-js     $(git -C "$GL_DIR" rev-parse --short HEAD)" >&2
+echo "  maplibre-tile-spec $(git -C "$MLT_DIR" rev-parse --short HEAD) (bundled in)" >&2

@@ -8,3 +8,9 @@
 [submodule "clients/ios/vendor/maplibre-native"]
 	path = clients/ios/vendor/maplibre-native
 	url = https://github.com/maplibre/maplibre-native
+[submodule "clients/www/vendor/maplibre-gl-js"]
+	path = clients/www/vendor/maplibre-gl-js
+	url = https://github.com/maplibre/maplibre-gl-js
+[submodule "clients/www/vendor/maplibre-tile-spec"]
+	path = clients/www/vendor/maplibre-tile-spec
+	url = https://github.com/maplibre/maplibre-tile-spec

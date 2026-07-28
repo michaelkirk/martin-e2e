@@ -4,7 +4,9 @@
   <meta charset="utf-8" />
   <title>Martin MLT decode check</title>
   <meta name="viewport" content="initial-scale=1,width=device-width" />
-  <link rel="stylesheet" href="node_modules/maplibre-gl/dist/maplibre-gl.css" />
+  <!-- maplibre-gl is built from the pinned submodule (clients/www/bin/build-maplibre-gl),
+       not installed from npm, so the app under test is the code at that commit. -->
+  <link rel="stylesheet" href="vendor/maplibre-gl-js/dist/maplibre-gl.css" />
   <style>
     html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; }
     body { display: flex; flex-direction: column; }
@@ -45,7 +47,7 @@
   <script type="module">
     // maplibre-gl v6 ships ESM only (no UMD global), with named exports and no
     // default export, so import the namespace to keep using `maplibregl.Map` etc.
-    import * as maplibregl from './node_modules/maplibre-gl/dist/maplibre-gl.mjs';
+    import * as maplibregl from './vendor/maplibre-gl-js/dist/maplibre-gl.mjs';
 
     // The tileserver base, style, and source layer are hardcoded; `encoding`
     // (mvt/mlt) is the one configurable param — via the radios, or `?encoding=`

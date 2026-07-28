@@ -5,12 +5,11 @@
   "type": "module",
   "description": "Minimal MapLibre web client that decodes MLT tiles served by Martin",
   "scripts": {
-    "start": "../../bin/start-www",
-    "test": "playwright test"
+    "start": "../../bin/run-www",
+    "build": "../../bin/build-www",
+    "test": "../../bin/test-www"
   },
-  "dependencies": {
-    "maplibre-gl": "6.0.0-14"
-  },
+  "//": "maplibre-gl is NOT an npm dependency: it's built from vendor/maplibre-gl-js (against vendor/maplibre-tile-spec) by bin/build-maplibre-gl, and loaded from vendor/maplibre-gl-js/dist by index.html.",
   "devDependencies": {
     "@playwright/test": "1.61.0",
     "http-server": "14.1.1"

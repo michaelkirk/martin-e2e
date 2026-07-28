@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+#
+# Build the MapClient app and launch it in an iOS Simulator.
+#
+# Env:
+#   MARTIN_PORT   tileserver port (default in .env)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+"$ROOT/bin/build-ios"
+exec "$ROOT/bin/start-ios"

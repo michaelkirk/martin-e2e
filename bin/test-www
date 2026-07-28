@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 #
-# End-to-end check that a MapLibre web client can decode MLT tiles produced by
-# Martin:
+# Run the Playwright decode tests: a real MapLibre map, driven against a running
+# Martin tileserver, asserting it decodes both MVT and MLT tiles.
 #
-#   1. build + start the Martin tileserver (serves an MVT PMTiles, transcodes
-#      to MLT on demand)
-#   2. run the Playwright tests, which start the static www client and drive a
-#      real MapLibre map against the running tileserver
+# Assumes bin/build-www has run and both servers are up (bin/start-martin and
+# bin/start-www) — bin/ci-www does all of that. Arguments are passed through to
+# `playwright test`.
 #
 # Env:
 #   MARTIN_PORT  tileserver port (default in .env)
@@ -15,45 +14,22 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in .env
-MARTIN_PORT="${MARTIN_PORT:-3000}"
-WWW_PORT="${WWW_PORT:-8081}"
-MARTIN_URL="http://localhost:${MARTIN_PORT}"
+WWW_DIR="$ROOT/clients/www"
+MARTIN_URL="http://localhost:${MARTIN_PORT:-3000}"
+WWW_URL="http://localhost:${WWW_PORT:-8081}"
 
-if [[ ! -f "$ROOT/tileserver/vendor/martin/Cargo.toml" ]]; then
-  echo "Martin submodule missing; initializing…" >&2
-  git -C "$ROOT" submodule update --init --recursive
-fi
-
-cleanup() {
-  if [[ -n "${MARTIN_PID:-}" ]] && kill -0 "$MARTIN_PID" 2>/dev/null; then
-    kill "$MARTIN_PID" 2>/dev/null || true
-    wait "$MARTIN_PID" 2>/dev/null || true
-  fi
+require_running() {   # <url> <start-command>
+  curl -fsS "$1" >/dev/null 2>&1 && return 0
+  echo "error: nothing serving $1" >&2
+  echo "       start it with: $2" >&2
+  exit 1
 }
-trap cleanup EXIT
 
-echo "==> Building + starting Martin tileserver" >&2
-MARTIN_PORT="$MARTIN_PORT" "$ROOT/bin/start-martin" &
-MARTIN_PID=$!
-
-echo "==> Waiting for tileserver at $MARTIN_URL/health" >&2
-for _ in $(seq 1 120); do
-  if curl -fsS "$MARTIN_URL/health" >/dev/null 2>&1; then
-    echo "    tileserver is up" >&2
-    break
-  fi
-  if ! kill -0 "$MARTIN_PID" 2>/dev/null; then
-    echo "tileserver exited before becoming healthy" >&2
-    exit 1
-  fi
-  sleep 1
-done
-
-echo "==> Installing www client deps" >&2
-(cd "$ROOT/clients/www" && npm install --no-audit --no-fund)
-
-echo "==> Installing Playwright Chromium" >&2
-(cd "$ROOT/clients/www" && npx playwright install chromium)
+require_built "$WWW_DIR/node_modules/.bin/playwright" "the www harness" "bin/build-www"
+require_running "$MARTIN_URL/health" "bin/start-martin"
+require_running "$WWW_URL" "bin/start-www"
 
 echo "==> Running Playwright tests" >&2
-(cd "$ROOT/clients/www" && MARTIN_URL="$MARTIN_URL" WWW_PORT="$WWW_PORT" npx playwright test "$@")
+cd "$WWW_DIR"
+exec env MARTIN_URL="$MARTIN_URL" WWW_PORT="${WWW_PORT:-8081}" \
+  npx playwright test "$@"

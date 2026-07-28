@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Start both servers for local inspection:
+# Build and start both servers for local inspection:
 #   - the Martin tileserver
 #   - the www MapLibre app
 #
@@ -13,23 +13,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT / WWW_PORT live in .env
 WWW_PORT="${WWW_PORT:-8081}"
 
-pids=()
-cleanup() {
-  trap - INT TERM EXIT
-  for pid in "${pids[@]}"; do
-    kill "$pid" 2>/dev/null || true
-  done
-  wait 2>/dev/null || true
-}
-trap cleanup INT TERM EXIT
+"$ROOT/bin/build-martin"
+"$ROOT/bin/build-www"
 
-"$ROOT/bin/start-martin" &
-pids+=($!)
-
-"$ROOT/bin/start-www" &
-pids+=($!)
+start_server "$ROOT/bin/start-martin"
+start_server "$ROOT/bin/start-www"
 
 echo "Tileserver + www app starting. Open http://localhost:${WWW_PORT}/?encoding=mlt" >&2
 
-# Exit (and trigger cleanup) as soon as either server stops.
+# Exit (and stop both, via start_server's trap) as soon as either one does.
 wait -n

@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+#
+# The whole iOS check: build the app (MapLibre.xcframework included, via
+# bin/build-ios), start the tileserver it needs, run the Simulator decode test,
+# stop the tileserver.
+#
+# The XCFramework build is a ~1s bazel no-op once warm, but hours from cold —
+# CI restores bazel's disk cache to keep it in the former case.
+#
+# Requires macOS + Xcode + xcodegen.
+#
+# Env:
+#   MARTIN_PORT   tileserver port (default in .env)
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+source "$ROOT/bin/_lib.sh"; load_env "$ROOT"   # MARTIN_PORT lives in .env
+
+"$ROOT/bin/build-martin"
+"$ROOT/bin/build-ios"
+
+start_server "$ROOT/bin/start-martin"
+wait_for_url "http://localhost:${MARTIN_PORT:-3000}/health"
+
+"$ROOT/bin/test-ios"
